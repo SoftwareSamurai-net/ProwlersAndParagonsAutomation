@@ -86,6 +86,7 @@ as in scope. **Nothing here is a defect.**
 - [ ] **[45](#45-a-perks-benefit-and-whether-the-player-can-write-it-down)** — Patron, Contacts, Fame, Reputation and Authority ask each thing their entry asks, in its own box, in the browser, the terminal and the MCP listing. Built 2026-10-28; awaiting the orchestrator's verification
 - [ ] **[46](#46-the-rest-of-the-perk-audit)** — Great Wealth's and Fourth Wall's limits said under the Resolve counter, and the Perks the GM weighs said beside the gear in the browser and the terminal: built 2026-10-29, awaiting the orchestrator's verification. **Pet/Sidekick slice one built 2026-10-29** — the engine judges an owner and companion as a pair, through `build --from` and `check_companions` — awaiting the orchestrator's verification. **Slice two, the browser, built 2026-10-29**, with the owner's ask that a sheet say when its Resolve is conditional — awaiting the orchestrator's verification. What it leaves is in the entry
 - [ ] **[44](#44-a-gms-own-characters-go-straight-into-the-gms-own-game)** — a GM's own character in their own game goes in when sent: no approval, no Hero to hunt, no handover, either kind. Built 2026-10-28; awaiting the orchestrator's verification
+- [ ] **[47](#47-more-than-one-action-in-a-turn)** — p.73's multiple actions in the play engine: declared up front, −2d per extra action on each, never the same target twice in a page. Recorded 2026-11-29, not started; the first step is to confirm that the engine already allows a second unpenalised attack
 - [x] **The approval diff reads part by part, and says when it was sent**, on the owner's report of 2026-09-30: a Power's row printed its whole line twice around an arrow, and a request carried no date. `DiffRow.Parts` marks each part of a row as kept, gone, new or changed and `DiffRows` draws it so on every screen that draws a diff; the roster row and the diff carry the sent and approved times the server was already sending. Verified: pairing switched off, the whole line drawn again, and the dates hidden each went red under mutation
 - [x] **[1](#1-close-the-last-three-heroes)** — **closed by the owner's ruling of 2026-09-23**: the three Heroes still 1 HP out (Scáthach +1, Shadow +1, Vigilant −1) are dropped as a target. The rules here are adapted, so the smallest distance to fitting is taken as correct and no further investigation is owed. Shadow's and Vigilant's custom gear features stay untranscribed, because adding them would move both further out. The residual guard stays at 1
 - [x] **[10](#10-driving-the-assembled-app--stage-one-is-built-stage-two-is-only-a-decision-about-effort) stage two** — the signed-in half of the driver, and `kill_tree` proved directly. Verified by the orchestrator 2026-09-05: nine checks green, nine twins red on the kind each declares, both drivers, no process left behind. **CI run 33949251306 then proved the Linux leak for real** — the port holder survived outside the tree — and the cause is recorded in the entry; the fix's Linux verdict was given by run 33960793977: all seven kill-tree checks green on `ubuntu-latest`, the real wrangler tree included, and no "still listening" warning anywhere in the job
@@ -2899,6 +2900,70 @@ that would have caught it.
 
 **What stays here is what is not finished**, plus the state table at the top — which is what
 `CLAUDE.md` sends a reader to this file for.
+
+### 47. More than one action in a turn
+
+**Asked 2026-11-29: what the rules say about a grapple followed by a punch, several punches, or a
+flurry of blows. Recorded rather than built, at the owner's word.** The rule is already transcribed
+as `multiple_actions` in `data/rules/play/combat.json` (p.73). `play/` reads none of it, and
+`docs/guide/play-engine.md` lists it under "Mechanics with no intent yet".
+
+**What p.73 prints**: you can perform more than one action per page, at **−2d to every one of them
+for each extra action** (two attacks are each −2d, three are each −4d). The actions are **declared
+before any challenge roll**. The penalty touches **only those actions**, never a defence roll or any
+other challenge roll. **You can never attack the same target more than once per page**, and extra
+actions do not buy extra movement. Free actions cost nothing, up to what the GM thinks reasonable
+(p.73, Actions).
+
+**What touches it elsewhere, and should come through the same mechanism rather than one of its own:**
+
+- **A full grab is in effect a free action** (p.76): the item may be used or tossed the same page
+  without the penalty. The engine already lets the holder toss and still attack, because it counts no
+  actions at all (`play-engine.md`, the grab readings). Once it does count them, that fixture must
+  keep passing *because of* the free-action clause, not because nothing is counted.
+- **Constructs, Telekinesis and machine control** (pp.25, 33 and 44): −1d
+  per extra object, *plus* the usual multiple-action penalty.
+- **Omni-Power** (p.35): its rank drop for repeated uses is separate, and two or more attacks in a
+  page still take the multiple-action penalty.
+- **Vehicle gunnery stations** (Ch.6 p.98): each station gives a different character one extra
+  attack per page free of the penalty. The penalty for the vehicle's own extra attacks falls on the
+  vehicle, not on the character.
+- **Two-Fisted** (p.47) says in as many words that it does not grant extra attacks.
+- **Not multiple actions, and not to be folded in**: team attacks (p.79, already applied), clobbering
+  (p.78, one roll at −2d against two targets, still on the no-intent list), the Carrier Attack Pro
+  (p.49, a second roll against the *same* target that only passive defences can answer, which makes
+  it the one printed exception to the one-attack-per-target rule), combat stunts (p.77, penalties
+  that add up), and stacking a special effect by attacking the same target on later pages (p.76).
+
+**A suspected loophole, read from the code and not yet driven.** A turn ends only on `EndTurn`
+(`ResolveEndTurn`), and `ResolveAttack` checks whose turn it is but not whether that actor has
+already attacked. So a `take_turn` caller can probably submit two `Attack` intents in one turn, at
+full pool, even at the same target. The shipped policies appear to attack once and then end the
+turn, which would leave item 14's measurements unaffected, but that is unchecked too. **The first step
+is a fixture that drives two attacks in one turn.** If it is accepted, this item is a defect as well
+as a missing feature, and the list's "nothing here is a defect" stops being true until it lands.
+
+**Readings the page does not settle**, to be recorded as `ambiguity` or put to the owner, not
+quietly decided:
+
+1. **Is a grab, hold or escape an "attack" for the one-per-target rule?** Stretching (p.41) and
+   Extra Limbs (p.28) both call them grappling attacks, which points to yes, so a hold followed by a
+   punch on the same opponent in the same page would be refused. The book's own sequence fits that:
+   a full hold one page, then Might against the higher of Might or Toughness on later pages (p.76).
+2. **Is a partial hold's opposed Might roll an action?** It is the only physical thing either party
+   may do, and it is rolled on the turn, not in defence.
+3. **The floor below 1d**: a 3d attacker taking three actions rolls −1d. That is the sub-1d
+   ambiguity `play_meta.json` already records. Use that reading, not a new one.
+4. **Which actions count.** Moving does not (p.73 says so). Activating Force Field, Buff or
+   Irritant is "an action", and keeping it up is free. Spending Resolve is not an action. Each needs
+   a line in the engine saying which it is.
+
+**Shape, as a starting point rather than a ruling**: an intent, or a field on the first intent of a
+turn, that declares N actions before any dice are thrown. Each declared attack is resolved at
+−2d × (N − 1), shown on the ledger against `multiple_actions` and p.73. An undeclared second action
+is refused, as is a second attack on the same target. Defence rolls are never touched. The broken
+twin is the penalty's sign or its per-extra figure in a copy of `combat.json`, and `PLAY-POLICY.md`'s
+not-yet list moves along with the guide's.
 
 ## How to maintain this
 
