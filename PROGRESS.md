@@ -2883,24 +2883,6 @@ with the companion beside the pair's findings. Sixteen browser and export mutati
 there is a hand-written link. And a sheet whose family read fails prints the marked figure rather
 than saying the read failed — honest, but it does not say why.
 
-## Completed work
-
-**It is in [`docs/progress/`](docs/progress/), one file per slice, and it is not here for a
-reason worth reading once.** Every finished slice used to append its account at the top of this
-section — the same anchor, in the same file, every time — so any two branches open at once
-conflicted on bytes neither had anything to do with. The roster slice rebased five times in one
-afternoon and every conflict was this heading. The archive was also **85% of this file**, which
-made the part people are sent here to read the part they had to scroll past.
-
-**So: finish a slice, write `docs/progress/YYYY-MM-DD-your-slug.md`.** Two branches on the same day
-write two filenames and merge clean. `ProgressArchiveTests` holds the shape — including that this
-section stays a pointer — and neither this file nor that directory is skipped by the build any
-more, because a skipped path whose contents a test checks is a change that merges without the build
-that would have caught it.
-
-**What stays here is what is not finished**, plus the state table at the top — which is what
-`CLAUDE.md` sends a reader to this file for.
-
 ### 47. More than one action in a turn
 
 **Asked 2026-11-29: what the rules say about a grapple followed by a punch, several punches, or a
@@ -2964,6 +2946,24 @@ turn, that declares N actions before any dice are thrown. Each declared attack i
 is refused, as is a second attack on the same target. Defence rolls are never touched. The broken
 twin is the penalty's sign or its per-extra figure in a copy of `combat.json`, and `PLAY-POLICY.md`'s
 not-yet list moves along with the guide's.
+
+## Completed work
+
+**It is in [`docs/progress/`](docs/progress/), one file per slice, and it is not here for a
+reason worth reading once.** Every finished slice used to append its account at the top of this
+section — the same anchor, in the same file, every time — so any two branches open at once
+conflicted on bytes neither had anything to do with. The roster slice rebased five times in one
+afternoon and every conflict was this heading. The archive was also **85% of this file**, which
+made the part people are sent here to read the part they had to scroll past.
+
+**So: finish a slice, write `docs/progress/YYYY-MM-DD-your-slug.md`.** Two branches on the same day
+write two filenames and merge clean. `ProgressArchiveTests` holds the shape — including that this
+section stays a pointer — and neither this file nor that directory is skipped by the build any
+more, because a skipped path whose contents a test checks is a change that merges without the build
+that would have caught it.
+
+**What stays here is what is not finished**, plus the state table at the top — which is what
+`CLAUDE.md` sends a reader to this file for.
 
 ## How to maintain this
 
