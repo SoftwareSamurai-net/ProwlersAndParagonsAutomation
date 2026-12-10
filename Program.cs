@@ -19,7 +19,8 @@ var commandLine = new CommandLine(
     // road the vault's pull script takes, and the only one there is (see WranglerDatabase).
     new PushCommand(build, costs, new WranglerDatabase(projectRoot)),
     () => new WizardOrchestrator(rules, costs, derived, validator, projectRoot).Run(),
-    () => InteractiveTerminal.IsAvailable);
+    () => InteractiveTerminal.IsAvailable,
+    new NpcCommand(rules, costs, derived, validator));
 
 return commandLine.Run(args, projectRoot, Console.Out, Console.Error, Console.In);
 

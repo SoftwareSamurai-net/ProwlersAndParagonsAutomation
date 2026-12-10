@@ -1,0 +1,26 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+    <!-- The NPC designer: a small, setting-free request in (a name, Foe or hero, a tier, a seed,
+         the Powers and Talents the person leans towards), a whole character sheet out, every
+         point of the tier spent and every figure and verdict the engine's.
+
+         It sits beside engine/ rather than inside it because CLAUDE.md settles that the engine
+         reports and never designs, and generating a character is designing one: "the model
+         proposes, the engine decides". This project proposes; CostCalculator and
+         CharacterValidator decide every step. It references engine/ and nothing above it, and
+         like the engine it touches no filesystem and no network: the person it is asked for
+         comes from whoever calls it (a campaign's own data stays in the campaign).
+
+         Target framework, nullability and the analyzer contract come from the repository root's
+         Directory.Build.props. -->
+
+    <PropertyGroup>
+        <RootNamespace>ProwlersAndParagonsAutomation.Npc</RootNamespace>
+        <AssemblyName>ProwlersAndParagons.Npc</AssemblyName>
+    </PropertyGroup>
+
+    <ItemGroup>
+        <ProjectReference Include="..\engine\ProwlersAndParagons.Engine.csproj" />
+    </ItemGroup>
+
+</Project>

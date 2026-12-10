@@ -805,7 +805,7 @@ public sealed class BuildCommand
 
     private static JsonArray Issues(ValidationResult validation) => Issues(validation.Issues);
 
-    private static JsonArray Issues(IEnumerable<ValidationIssue> issues)
+    internal static JsonArray Issues(IEnumerable<ValidationIssue> issues)
     {
         var array = new JsonArray();
 

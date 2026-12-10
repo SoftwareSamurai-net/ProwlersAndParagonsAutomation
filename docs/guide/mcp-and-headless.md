@@ -54,6 +54,14 @@ Read before touching `mcp/`, `mcp-play/`, `mcp-shared/` or `cli/Headless/`: the 
 - **It never touches `campaign_members`.** A pushed character is exactly what a character the account built itself is — a row in `characters` — and approval state is not read or written.
 - **Only `characters.js`'s shape checks are enforced here, never a rule.** The id patterns and length bounds are what the server would answer 400 to; whether the character is legal is the engine's question and has already been answered by the time the SQL is built.
 
+## The headless NPC command
+
+`dotnet run -- npc --from request.json` (or `--from -`) designs a Foe's or a hero's whole sheet with `npc/`'s `NpcDesigner` and prints one report: `ok`, `exit_code`, `god_tier`, `hero_points` (`spent`, `budget`, `remaining`), `trait_cap`, `derived` (Edge, Health, Resolve, each null if the engine cannot give it), `dropped` (requested Powers or Talents it could not use, with why), `issues` in `build`'s shape, and `character`, the sheet in the `CharacterSheet` shape `build --from` reads. Exit **0** legal (a `god` sheet: legal but for its budget), **1** an error the design did not expect, **2** an unreadable request, an unknown field in it (refused, not ignored), or a tier, kind or Source that does not exist. `--seed` overrides the request's seed; `--help` prints the request's fields.
+
+- **It designs; the engine decides.** `npc/` proposes one rank at a time and takes it back if `CostCalculator.TotalCost` goes over the budget or `CharacterValidator.Validate` reports a new error, so nothing in `npc/` or here computes a Hero Point. Its rules are in `NpcDesigner`'s doc comment and PROGRESS.md item 48.
+- **`npc/` is setting-free and has no filesystem**, like `engine/`. Whoever calls it supplies the person; the Blood and Justice vault's live map calls it with a census NPC.
+- `CommandLine` takes the command as an optional last argument, so a caller that only builds and pushes need not construct it; without it, `npc` is an unknown verb.
+
 ## The MCP server
 
 `mcp/` is a stdio MCP server wrapping the same engine, so somebody can describe a character to
