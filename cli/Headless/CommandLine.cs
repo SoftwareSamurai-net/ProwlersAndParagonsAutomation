@@ -14,6 +14,7 @@ public sealed class CommandLine
 {
     private readonly BuildCommand _build;
     private readonly PushCommand _push;
+    private readonly NpcCommand? _npc;
     private readonly Action _runWizard;
     private readonly Func<bool> _terminalIsInteractive;
 
@@ -24,10 +25,14 @@ public sealed class CommandLine
     /// <param name="terminalIsInteractive">Whether the wizard can prompt. Injected so the
     /// non-interactive path is reachable from a test; the real one is
     /// <see cref="InteractiveTerminal.IsAvailable"/>.</param>
-    public CommandLine(BuildCommand build, PushCommand push, Action runWizard, Func<bool> terminalIsInteractive)
+    /// <param name="npc">The NPC designer's command. Optional so a caller that only builds and
+    /// pushes need not construct it; without it, <c>npc</c> is an unknown verb.</param>
+    public CommandLine(BuildCommand build, PushCommand push, Action runWizard, Func<bool> terminalIsInteractive,
+                       NpcCommand? npc = null)
     {
         _build = build;
         _push = push;
+        _npc = npc;
         _runWizard = runWizard;
         _terminalIsInteractive = terminalIsInteractive;
     }
@@ -44,6 +49,9 @@ public sealed class CommandLine
         if (args.Count > 0 && args[0] == PushCommand.Verb)
             return _push.Run([.. args.Skip(1)], stdout, stderr, stdin);
 
+        if (args.Count > 0 && args[0] == NpcCommand.Verb && _npc is not null)
+            return _npc.Run([.. args.Skip(1)], stdout, stderr, stdin);
+
         if (args.Count > 0)
         {
             // Through BuildCommand's own reporting, not a bare stderr line. A caller that
@@ -55,10 +63,17 @@ public sealed class CommandLine
             stderr.WriteLine(BuildCommand.Usage);
             stderr.WriteLine();
             stderr.WriteLine(PushCommand.Usage);
+            if (_npc is not null)
+            {
+                stderr.WriteLine();
+                stderr.WriteLine(NpcCommand.Usage);
+            }
 
             return BuildCommand.ReportArgumentError(stdout,
                 $"'{args[0]}' is not a command this program has. "
-                + $"The commands are '{BuildCommand.Verb}' and '{PushCommand.Verb}'.");
+                + (_npc is null
+                    ? $"The commands are '{BuildCommand.Verb}' and '{PushCommand.Verb}'."
+                    : $"The commands are '{BuildCommand.Verb}', '{PushCommand.Verb}' and '{NpcCommand.Verb}'."));
         }
 
         // No arguments: the wizard, which is a conversation and needs a terminal it can read.

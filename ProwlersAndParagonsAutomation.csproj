@@ -19,6 +19,7 @@
         <Compile Remove="mcp\**" />
         <Compile Remove="mcp-shared\**" />
         <Compile Remove="mcp-play\**" />
+        <Compile Remove="npc\**" />
         <Compile Remove="tests\**" />
         <Compile Remove="tools\**" />
     </ItemGroup>
@@ -26,6 +27,7 @@
     <ItemGroup>
         <ProjectReference Include="engine\ProwlersAndParagons.Engine.csproj" />
         <ProjectReference Include="sheets\ProwlersAndParagons.Sheets.csproj" />
+        <ProjectReference Include="npc\ProwlersAndParagons.Npc.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -87,6 +87,7 @@ as in scope. **Nothing here is a defect.**
 - [ ] **[46](#46-the-rest-of-the-perk-audit)** — Great Wealth's and Fourth Wall's limits said under the Resolve counter, and the Perks the GM weighs said beside the gear in the browser and the terminal: built 2026-10-29, awaiting the orchestrator's verification. **Pet/Sidekick slice one built 2026-10-29** — the engine judges an owner and companion as a pair, through `build --from` and `check_companions` — awaiting the orchestrator's verification. **Slice two, the browser, built 2026-10-29**, with the owner's ask that a sheet say when its Resolve is conditional — awaiting the orchestrator's verification. What it leaves is in the entry
 - [ ] **[44](#44-a-gms-own-characters-go-straight-into-the-gms-own-game)** — a GM's own character in their own game goes in when sent: no approval, no Hero to hunt, no handover, either kind. Built 2026-10-28; awaiting the orchestrator's verification
 - [ ] **[47](#47-more-than-one-action-in-a-turn)** — p.73's multiple actions in the play engine: declared up front, −2d per extra action on each, never the same target twice in a page. Recorded 2026-11-29, not started; the first step is to confirm that the engine already allows a second unpenalised attack
+- [x] **[48](#48-an-npc-designed-to-the-whole-budget)** — `npc/` and `dotnet run -- npc --from request.json`: a Foe's or a hero's whole sheet from a small, setting-free request (Foe or hero, a tier or `god`, a seed, the Powers and Talents to lean on), every point of the tier spent, every step priced and judged by the engine. Built 2026-12-10 for the Blood and Justice vault's census NPCs. Verified: the budget check and the Ability steps each went red under mutation
 - [x] **The approval diff reads part by part, and says when it was sent**, on the owner's report of 2026-09-30: a Power's row printed its whole line twice around an arrow, and a request carried no date. `DiffRow.Parts` marks each part of a row as kept, gone, new or changed and `DiffRows` draws it so on every screen that draws a diff; the roster row and the diff carry the sent and approved times the server was already sending. Verified: pairing switched off, the whole line drawn again, and the dates hidden each went red under mutation
 - [x] **[1](#1-close-the-last-three-heroes)** — **closed by the owner's ruling of 2026-09-23**: the three Heroes still 1 HP out (Scáthach +1, Shadow +1, Vigilant −1) are dropped as a target. The rules here are adapted, so the smallest distance to fitting is taken as correct and no further investigation is owed. Shadow's and Vigilant's custom gear features stay untranscribed, because adding them would move both further out. The residual guard stays at 1
 - [x] **[10](#10-driving-the-assembled-app--stage-one-is-built-stage-two-is-only-a-decision-about-effort) stage two** — the signed-in half of the driver, and `kill_tree` proved directly. Verified by the orchestrator 2026-09-05: nine checks green, nine twins red on the kind each declares, both drivers, no process left behind. **CI run 33949251306 then proved the Linux leak for real** — the port holder survived outside the tree — and the cause is recorded in the entry; the fix's Linux verdict was given by run 33960793977: all seven kill-tree checks green on `ubuntu-latest`, the real wrangler tree included, and no "still listening" warning anywhere in the job
@@ -2946,6 +2947,35 @@ turn, that declares N actions before any dice are thrown. Each declared attack i
 is refused, as is a second attack on the same target. Defence rolls are never touched. The broken
 twin is the penalty's sign or its per-extra figure in a copy of `combat.json`, and `PLAY-POLICY.md`'s
 not-yet list moves along with the guide's.
+
+### 48. An NPC designed to the whole budget
+
+**Asked 2026-12-10, for the Blood and Justice vault's live map**, where the GM draws a person from
+census data and ticks them a Foe or a hero at a tier. The vault has the person; this repository
+designs the sheet. `npc/` (`ProwlersAndParagons.Npc`) references `engine/` and nothing else, touches
+no filesystem, and knows nothing of the census or the campaign: `NpcRequest` is a name, `foe` or
+`hero`, a tier id or `god`, a seed, Powers and Talents by id or name, a Source and an Appearance line.
+
+- **The designer proposes one rank at a time and the engine decides each one.** After every step
+  the sheet is costed by `CostCalculator.TotalCost` and judged by `CharacterValidator.Validate`; a
+  step that goes over budget or adds an error is taken back. It knows no price and no cap of its
+  own, so a rule changed in `data/rules` changes what it designs with no line changed in `npc/`.
+- **Where the points go** is in `NpcDesigner`'s doc comment: the Hero Package's floor, the Powers at
+  one rank, one Flaw for a hero and two for a Foe (no Determination for a villain), then shares of
+  about half to Powers, a third to Abilities and the rest to Talents, soft ceilings first and the
+  cap after. `remaining` ends at zero.
+- **`god` is a policy of `npc/`, not a tier.** The engine has no tier past Iconic, so a god-tier
+  sheet is Iconic's Trait Cap with a stated budget (250 if none), marked `UnlimitedBudget`, and the
+  engine still reports `HP_BUDGET_EXCEEDED`. The command's report says `god_tier: true` and exits 0
+  when that is the only error. Whether a tier past Iconic should exist in `data/rules` is the
+  owner's call and is not made here.
+- **Not built:** an MCP tool and a page in `web/` for it (the request can be pasted into the command
+  meanwhile), and Chapter 8's Extras as `data/rules/npc/extras.json` — the vault keeps its own copy
+  of those numbers for now.
+- Tests: `NpcDesignerTests` (every tier legal and fully spent, god tier carrying only the overspend,
+  a rounded sheet rather than one spike, the same seed giving the same sheet, the command's report).
+  Breaking the budget check sent the god-tier test red; stopping the Ability steps sent the
+  rounded-sheet test red.
 
 ## Completed work
 

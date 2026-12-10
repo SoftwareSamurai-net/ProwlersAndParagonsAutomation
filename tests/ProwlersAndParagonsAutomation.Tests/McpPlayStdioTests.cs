@@ -861,6 +861,7 @@ public sealed class McpPlayStdioTests
     [Theory]
     [InlineData("mcp-play")]
     [InlineData("mcp-shared")]
+    [InlineData("npc")]
     public void TheRootProjectDoesNotCompileTheServerSources(string tree)
     {
         var project = File.ReadAllText(

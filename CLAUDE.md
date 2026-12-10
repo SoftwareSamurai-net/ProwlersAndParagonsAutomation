@@ -82,7 +82,7 @@ went wrong once.
 | `web/` — any component or page, `app.css`, `theme.css` | [`docs/guide/browser.md`](docs/guide/browser.md) |
 | the print stylesheet, `SheetView`, `SampleCharacters` | [`docs/guide/printed-sheet.md`](docs/guide/printed-sheet.md) |
 | `data/transcripts/`, `TranscriptLibrary`, `ReplayLoader` | [`docs/guide/replay.md`](docs/guide/replay.md) |
-| `mcp/`, `mcp-play/`, `mcp-shared/`, `cli/Headless/`, the character-building skill | [`docs/guide/mcp-and-headless.md`](docs/guide/mcp-and-headless.md) |
+| `mcp/`, `mcp-play/`, `mcp-shared/`, `cli/Headless/`, `npc/`, the character-building skill | [`docs/guide/mcp-and-headless.md`](docs/guide/mcp-and-headless.md) |
 | `worker/`, `functions/`, sign-in, invitations, the error log | [`docs/guide/accounts-server.md`](docs/guide/accounts-server.md) |
 | `data/rulebook/`, `tools/RulebookExtractor/` | [`docs/guide/rulebook-corpus.md`](docs/guide/rulebook-corpus.md) |
 | any test, any guard, Qodana, the pixel goldens | [`docs/guide/testing.md`](docs/guide/testing.md) |

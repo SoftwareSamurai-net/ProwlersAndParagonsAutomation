@@ -152,6 +152,9 @@ To cost and validate a character without a terminal:
 
 ```bash
 dotnet run -- build --from character.json --no-export
+
+# Design a Foe's or a hero's whole sheet from a short request (see docs/guide/mcp-and-headless.md)
+dotnet run -- npc --from request.json
 ```
 
 It writes one JSON report to standard output and exits **0** if the character is legal, **1** if it breaks a rule, or **2** if the input could not be read. `--help` lists the rest. The input is the character-sheet shape — the *inputs* of a character, which is also what the browser keeps in local storage — not the JSON export, which is a report and would mean rebuilding a character from its own conclusions.
