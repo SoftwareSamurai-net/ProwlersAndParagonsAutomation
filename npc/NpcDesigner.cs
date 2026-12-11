@@ -227,15 +227,19 @@ public sealed class NpcDesigner
     /// here calls <see cref="CostCalculator"/> or <see cref="CharacterValidator"/> — there is
     /// nothing in the rulebook to validate a stat block against.
     ///
-    /// <para><b>A Super Mook's Edge and Health are this project's own reading, not a printed
-    /// formula.</b> Ch.8 p.111 works one example by eye — a 6d Threat rank "effectively 6d in
-    /// most Traits", "9 Edge (splitting the difference between the Abilities used to calculate
-    /// Edge) and 6 Health" — and names no arithmetic a second GM would reproduce. This method
-    /// instead builds the ordinary six Abilities at the Threat rank (half, rounded up, for any
-    /// named in <see cref="NpcRequest.WeakTraits"/>) and reads Edge and Health off them through
-    /// <see cref="DerivedStatsCalculator"/>, the same formula every other sheet in this project
-    /// uses. For the book's own example that is Edge 12, not the worked 9 — recorded as an
-    /// <c>interpretation</c> of a page the book leaves to GM judgment, not a correction of it.
+    /// <para><b>A Super Mook's Edge and Health use the book's own ordinary formula, not a
+    /// separate rule.</b> Ch.8 p.111 works one example — a 6d Threat rank "effectively 6d in
+    /// most Traits" — for a specific fire-wielding villain who ends up with "9 Edge (splitting
+    /// the difference between the Abilities used to calculate Edge) and 6 Health". That 9 is not
+    /// a different formula: it is <see cref="DerivedStatsCalculator"/>'s ordinary Edge =
+    /// Perception + max(Agility, Intellect), applied to a villain who has Perception as a weak
+    /// Edge Ability at half the Threat rank (3) against Agility and Intellect at the full rank
+    /// (6) — 3 + 6 = 9. A Super Mook with no weak Abilities named has every Ability at the full
+    /// Threat rank, so the same formula answers 12 instead — a different set of Abilities, not a
+    /// different formula. This method builds the ordinary six Abilities at the Threat rank (half,
+    /// rounded up, for any named in <see cref="NpcRequest.WeakTraits"/>) and reads Edge and
+    /// Health off them through <see cref="DerivedStatsCalculator"/>, the same formula every other
+    /// sheet in this project uses.
     /// </para>
     /// </summary>
     /// <exception cref="ArgumentException">An unusable kind, Extra id, Threat rank or specialty.</exception>

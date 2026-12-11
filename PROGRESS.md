@@ -2975,13 +2975,14 @@ no filesystem, and knows nothing of the census or the campaign: `NpcRequest` is 
   Health, gear, Flaws and specialties; `NpcDesigner.DesignStatBlock` answers either one by id, or an
   ad-hoc Super Mook (p.111) from a Threat rank, a named specialty Power at that rank, and named
   weak Abilities at half the Threat rank, rounded up. Neither path is priced or validated — the book
-  prints these outright, so `CostCalculator`/`CharacterValidator` never see them. **One deliberate
-  divergence from the book:** p.111's own worked example splits the difference by eye (9, for a
-  Threat of 6); this instead runs the engine's ordinary Edge formula over the Threat-derived
-  Abilities (12). Health matches either way, since it is just the flat Threat rank. Checked figure
-  by figure against `data/rulebook/`'s Chapter 8 extraction rather than trusted from the vault's own
-  draft copy; the only difference found was a dropped flavour word on Civilian's gear line, no
-  number.
+  prints these outright, so `CostCalculator`/`CharacterValidator` never see them. **No divergence
+  from the book, on Edge or anywhere else:** p.111's own worked example (9, for a Threat of 6) is
+  that specific villain having one weak Edge Ability (Perception) at half rank, run through the
+  engine's ordinary Edge formula; a Super Mook with no weak Abilities named runs the same formula
+  at the full Threat rank throughout, which answers 12. Health matches either way, since it is just
+  the flat Threat rank. Checked figure by figure against `data/rulebook/`'s Chapter 8 extraction
+  rather than trusted from the vault's own draft copy; the only difference found was a dropped
+  flavour word on Civilian's gear line, no number.
 - **The ninth MCP tool, `design_npc`,** on the existing character server (`mcp/CharacterTools.cs`),
   taking the same request and answering what `dotnet run -- npc` reports — minus `exit_code`, which
   no MCP tool carries. Its report duplicates the command's own reporting code rather than sharing it,

@@ -213,6 +213,30 @@ public sealed class NpcDesignerTests
         Assert.Equal(3, block.Abilities.Willpower);
     }
 
+    /// <summary>
+    /// Ch.8 p.111's own worked example: Jennifer's 6d-Threat fire villain, with Perception as a
+    /// weak Edge Ability at half rank, comes out to "9 Edge (splitting the difference between the
+    /// Abilities used to calculate Edge) and 6 Health" and "one specific 10d Trait rank for his
+    /// fire powers" -- the book's own ordinary formula, not a different one. See the doc comment
+    /// on DesignStatBlock.
+    /// </summary>
+    [Fact]
+    public void ASuperMookReproducesTheBooksP111FireVillainExample()
+    {
+        var block = Designer.DesignStatBlock(new NpcRequest
+        {
+            Kind = "mook",
+            Threat = 6,
+            WeakTraits = ["perception"],
+            Powers = ["blast"],
+            SpecialtyRank = 10
+        });
+
+        Assert.Equal(9, block.Edge);
+        Assert.Equal(6, block.Health);
+        Assert.Equal(10, block.Specialties["blast"]);
+    }
+
     [Fact]
     public void ASuperMooksSpecialtyIsEachRequestedPowerAtTheThreatRank()
     {

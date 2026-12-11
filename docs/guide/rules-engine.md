@@ -480,13 +480,16 @@ non-recursive, so a nested file would simply never load, silently.
   `data/rules/play/combat.json` for the play engine's own purposes; it is not duplicated here,
   since `engine/`/`npc/` cannot read `data/rules/play/` and the category labels it carries are not
   needed for this rule.
-- **One deliberate divergence from the book, on Edge alone.** p.111's own worked example for a
-  Threat of 6 splits the difference by eye to answer 9 ("effectively 6d in play, but 9d is close
-  enough for an informal reckoning"). This implementation instead runs `DerivedStatsCalculator`'s
-  ordinary Edge formula over the Threat-derived Abilities, which answers 12 for the same Threat.
-  Health is unaffected either way — it is just the flat Threat rank, with no formula to diverge on.
-  Recorded here because it is a judgement call a reader of the data file could otherwise take for a
-  bug.
+- **No divergence from the book — Edge and Health run the engine's ordinary formulas, same as
+  every other sheet.** p.111's own worked example for a Threat of 6 answers "9 Edge (splitting the
+  difference between the Abilities used to calculate Edge) and 6 Health" for one specific
+  fire-wielding villain, who has Perception marked as a weak Edge Ability at half the Threat rank
+  (3) against Agility and Intellect at the full rank (6): `DerivedStatsCalculator`'s ordinary
+  Edge = Perception + max(Agility, Intellect) gives 3 + 6 = 9 for that villain. A Super Mook with
+  no weak Abilities named runs the same formula over Abilities that are all at the full Threat
+  rank, so it answers 12 instead — a different set of Abilities, not a different formula. Health
+  is unaffected either way — it is just the flat Threat rank, with no formula to diverge on.
+  Recorded here because the 9-vs-12 gap could otherwise read as a bug.
 - **Checked figure by figure against `data/rulebook/`'s Chapter 8 extraction, not trusted from any
   other draft.** `ExtrasDataTests` pins every printed number; the only discrepancy found against an
   earlier, non-authoritative copy of this data was a dropped flavour word on Civilian's gear line
