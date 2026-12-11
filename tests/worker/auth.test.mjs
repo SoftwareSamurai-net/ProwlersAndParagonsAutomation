@@ -25,7 +25,8 @@ test('a link is mailed, spent, and leaves the caller signed in', async () => {
         { method: 'POST', body: { token: tokenFrom(app.sent) } });
 
     assert.equal(verified.status, 200);
-    assert.deepEqual(Object.keys(await verified.clone().json()).sort(), ['displayName', 'key']);
+    assert.deepEqual(
+        Object.keys(await verified.clone().json()).sort(), ['displayName', 'isGm', 'key']);
     assert.equal((await verified.json()).displayName, 'player');
 
     const cookie = cookieFrom(verified);

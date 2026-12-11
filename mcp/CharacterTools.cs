@@ -4,12 +4,13 @@ using System.Text.Json;
 using System.Text.Json.Nodes;
 using ProwlersAndParagonsAutomation.Engine;
 using ProwlersAndParagonsAutomation.Engine.Models;
+using ProwlersAndParagonsAutomation.Npc;
 using ProwlersAndParagonsAutomation.Sheets;
 
 namespace ProwlersAndParagonsAutomation.Mcp;
 
 /// <summary>
-/// The eight tools, and the reasoning behind there being eight.
+/// The nine tools, and the reasoning behind there being nine.
 ///
 /// <para><b>They were chosen by asking what a conversation needs, not by mirroring the
 /// engine.</b> Someone describes a character out loud; the assistant has to find out which
@@ -42,6 +43,14 @@ namespace ProwlersAndParagonsAutomation.Mcp;
 /// comes back from <see cref="Judgement"/>, which asks the engine. See QUESTION-POLICY.md,
 /// which is the payload of <see cref="CreationGuide"/> and the place the question policy is
 /// written down.</para>
+///
+/// <para><b>The ninth is a different conversation entirely: generating an NPC rather than
+/// building somebody's own character.</b> <see cref="DesignNpc"/> wraps <c>npc/</c>'s
+/// <see cref="NpcDesigner"/> — the same designer the headless <c>npc</c> command wraps — so a
+/// model can hand over a tier, a Foe or hero, and the Powers the person leans on, and get a
+/// whole sheet spending the whole budget back, the engine's own figures throughout. It also
+/// reaches the two stat-block kinds, <c>extra</c> and <c>mook</c>, which are not a costed
+/// build at all.</para>
 /// </summary>
 public sealed class CharacterTools
 {
@@ -53,6 +62,7 @@ public sealed class CharacterTools
     private readonly Judgement _judgement;
     private readonly AlternateForms _forms;
     private readonly Companions _companions;
+    private readonly NpcDesigner _npcDesigner;
     private readonly Func<DateTime> _now;
     private readonly Func<string> _guide;
 
@@ -84,6 +94,7 @@ public sealed class CharacterTools
         _judgement     = new Judgement(rules, costs, derived, validator);
         _forms         = new AlternateForms(rules, costs, derived);
         _companions    = new Companions(rules, costs, derived);
+        _npcDesigner   = new NpcDesigner(rules, costs, validator, derived);
         _now           = now ?? (() => DateTime.Now);
         _guide         = guide ?? (() => QuestionPolicy.Text);
     }
@@ -120,6 +131,10 @@ public sealed class CharacterTools
         // headquarters.json; the Gadget rules are their own entry.
         _ = _rules.Assets.Rows.Count;
         _ = _rules.Assets.MinimumGadgetComplexity;
+
+        // Chapter 8's Extras, for the same reason: design_npc's "extra" kind reaches
+        // npc_extras.json only through a submitted request, never through a catalogue above.
+        _ = _rules.Extras.Count;
 
         _ = _guide().Length;
     }
@@ -802,6 +817,182 @@ public sealed class CharacterTools
                 + "check_character for the issues to fix."));
         }
     }
+
+    // ── Designing an NPC ─────────────────────────────────────────────────
+
+    private static readonly JsonSerializerOptions NpcRequestOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        UnmappedMemberHandling = System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+    };
+
+    [Description(
+        "DESIGNS AN NPC rather than checking a character the caller already wrote -- for a GM "
+        + "who wants a Foe, a hero, or a quick Chapter 8 stat block, not a player building "
+        + "their own sheet. \"foe\" and \"hero\" spend a tier's whole Hero Point budget through "
+        + "the same NpcDesigner the headless npc command wraps: the model proposes one trait "
+        + "at a time and the engine prices and validates every step, so the report here is "
+        + "costed and validated exactly as check_character's is, with any Power the budget "
+        + "could not carry dropped and said so under \"dropped\". \"extra\" and \"mook\" are "
+        + "stat blocks from Chapter 8 instead (pp.111, 121-123) -- no tier, no Hero Points, no "
+        + "validation, just the book's own Edge, Health and Abilities.")]
+    public string DesignNpc(
+        [Description(
+            "The request, as a JSON object. For kind foe/hero: {\"name\", \"kind\", \"tier\" "
+            + "(a tier id or \"god\"), \"seed\", \"powers\", \"talents\", \"source\", "
+            + "\"appearance\"}. For kind extra: {\"kind\": \"extra\", \"extra\": one of "
+            + "civilian, cop, detective, commando, crime_lord, mook -- or \"name\" is used in "
+            + "its place}. For kind mook: {\"kind\": \"mook\", \"threat\": a rank, \"powers\": "
+            + "specialty ids, \"weak_traits\": Ability ids at half the Threat rank instead of "
+            + "the whole of it, \"specialty_rank\": overrides the Threat rank for \"powers\"}.")]
+        JsonElement request)
+    {
+        if (!TryReadNpcRequest(request, out var read, out var problem))
+            return Write(problem);
+
+        if (NpcDesigner.IsStatBlockKind(read.Kind))
+        {
+            NpcStatBlock block;
+            try
+            {
+                block = _npcDesigner.DesignStatBlock(read);
+            }
+            catch (ArgumentException e)
+            {
+                return Write(Judgement.Problem("REQUEST_REFUSED", e.Message));
+            }
+
+            return Write(StatBlockReport(block));
+        }
+
+        NpcDesign design;
+        try
+        {
+            design = _npcDesigner.Design(read);
+        }
+        catch (ArgumentException e)
+        {
+            return Write(Judgement.Problem("REQUEST_REFUSED", e.Message));
+        }
+
+        var tier = _rules.GetTier(design.Sheet.SelectedTierId ?? "");
+        var report = new JsonObject
+        {
+            ["ok"] = design.IsUsable,
+            ["god_tier"] = design.IsGodTier,
+            ["hero_points"] = new JsonObject
+            {
+                ["spent"] = design.Spent,
+                ["budget"] = design.Budget,
+                ["remaining"] = design.Budget - design.Spent
+            },
+            ["trait_cap"] = tier is null ? null : DerivedStatsCalculator.EffectiveTraitCap(design.Sheet, tier),
+            ["derived"] = NpcDerived(design.Sheet),
+            ["dropped"] = new JsonArray([.. design.Dropped.Select(d => JsonValue.Create(d))]),
+            ["issues"] = Judgement.Issues(design.Validation.Issues),
+            ["character"] = JsonNode.Parse(CharacterSheetJson.Write(design.Sheet))
+        };
+        return Write(report);
+    }
+
+    /// <summary>
+    /// The request as <c>npc/</c>'s own shape, read the same way the headless <c>npc</c>
+    /// command reads one from a file: case-insensitively, and an unmapped field is refused
+    /// rather than silently dropped -- a misspelled "exra" should not come back as a civilian
+    /// nobody asked for.
+    /// </summary>
+    private static bool TryReadNpcRequest(
+        JsonElement request, out NpcRequest read, out JsonObject problem)
+    {
+        read = new NpcRequest();
+        problem = new JsonObject();
+
+        var text = request.ValueKind switch
+        {
+            JsonValueKind.String    => request.GetString() ?? "",
+            JsonValueKind.Undefined => "",
+            _                       => request.GetRawText()
+        };
+
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            problem = Judgement.Problem("NO_REQUEST",
+                "No request arrived. Pass the NPC's request as a JSON object: at least a "
+                + "\"kind\" (foe, hero, extra or mook).");
+            return false;
+        }
+
+        try
+        {
+            if (JsonSerializer.Deserialize<NpcRequest>(text, NpcRequestOptions) is not { } parsed)
+            {
+                problem = Judgement.Problem("NO_REQUEST", "That holds no request.");
+                return false;
+            }
+
+            read = parsed;
+            return true;
+        }
+        catch (JsonException e)
+        {
+            var where = e.Path is { } path ? $" at {path}" : "";
+            problem = Judgement.Problem("REQUEST_UNREADABLE",
+                $"That is not an NPC request in the shape design_npc takes{where}: "
+                + "an unknown field is refused rather than ignored, so check the spelling.");
+            return false;
+        }
+    }
+
+    /// <summary>Edge, Health and Resolve, each null if the engine cannot give it, never a made-up zero.</summary>
+    private JsonObject NpcDerived(CharacterSheet sheet)
+    {
+        int? Ask(Func<int> f)
+        {
+            try { return f(); }
+            catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or ArgumentException) { return null; }
+        }
+
+        return new JsonObject
+        {
+            ["edge"] = Ask(() => _derived.CalculateEdge(sheet)),
+            ["health"] = Ask(() => _derived.CalculateHealth(sheet)),
+            ["resolve"] = Ask(() => _derived.CalculateResolve(sheet))
+        };
+    }
+
+    /// <summary>
+    /// A stat block's report: no "hero_points", no "trait_cap" and no "issues" -- there is no
+    /// budget and nothing was validated. "ok" is always true; the one way to fail is
+    /// REQUEST_REFUSED above, before a block exists at all. The same shape
+    /// <c>cli/Headless/NpcCommand</c>'s own <c>StatBlockReport</c> writes, duplicated rather
+    /// than shared for the reason <see cref="Judgement"/>'s doc comment gives: mcp/ cannot
+    /// reference cli/, and what matters -- <see cref="NpcDesigner"/> -- already is shared.
+    /// </summary>
+    private static JsonObject StatBlockReport(NpcStatBlock block) => new()
+    {
+        ["ok"] = true,
+        ["kind"] = block.Kind,
+        ["name"] = block.Name,
+        ["derived"] = new JsonObject { ["edge"] = block.Edge, ["health"] = block.Health },
+        ["abilities"] = new JsonObject
+        {
+            ["agility"] = block.Abilities.Agility,
+            ["perception"] = block.Abilities.Perception,
+            ["intellect"] = block.Abilities.Intellect,
+            ["toughness"] = block.Abilities.Toughness,
+            ["might"] = block.Abilities.Might,
+            ["willpower"] = block.Abilities.Willpower
+        },
+        ["gear"] = new JsonArray([.. block.Gear.Select(g => JsonValue.Create(g))]),
+        ["flaws"] = block.Flaws,
+        ["specialties"] = new JsonObject(block.Specialties.Select(
+            kv => new KeyValuePair<string, JsonNode?>(kv.Key, JsonValue.Create(kv.Value)))),
+        ["minion_threat"] = block.MinionThreat,
+        ["minion_threat_note"] = block.MinionThreatNote,
+        ["appearance"] = block.Appearance,
+        ["dropped"] = new JsonArray([.. block.Dropped.Select(d => JsonValue.Create(d))]),
+        ["source_ref"] = block.SourceRef
+    };
 
     // ── Reading a character ───────────────────────────────────────────────
 

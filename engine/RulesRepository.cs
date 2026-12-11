@@ -38,6 +38,7 @@ public sealed class RulesRepository
     private HeadquartersRulesFile? _headquartersRules;
     private GearCatalogue? _catalogue;
     private AssetCatalogue? _assets;
+    private IReadOnlyList<ExtraModel>? _extras;
 
     // Lookup dictionaries (built on first use)
     private Dictionary<string, TierModel>? _tierMap;
@@ -50,6 +51,7 @@ public sealed class RulesRepository
     private Dictionary<string, PerkModel>? _perkMap;
     private Dictionary<string, GearFeatureModel>? _gearFeatureMap;
     private Dictionary<string, SourceModel>? _sourceMap;
+    private Dictionary<string, ExtraModel>? _extraMap;
 
     /// <summary>
     /// Every rules file the engine loads. A host that fetches the data itself — a browser
@@ -60,7 +62,8 @@ public sealed class RulesRepository
         "tiers.json", "abilities.json", "talents.json", "powers.json",
         "pros.json", "cons.json", "flaws.json", "perks.json",
         "gear_features.json", "sources.json", "creation_rules.json",
-        "gear.json", "gadgets.json", "vehicles.json", "headquarters.json"
+        "gear.json", "gadgets.json", "vehicles.json", "headquarters.json",
+        "npc_extras.json"
     ];
 
     /// <summary>Reads the rules from an arbitrary source — a directory, memory, anywhere.</summary>
@@ -182,6 +185,19 @@ public sealed class RulesRepository
     /// the shape every reader of them wants, so four hosts do not each build one and disagree.</para>
     /// </summary>
     public AssetCatalogue Assets => _assets ??= new AssetCatalogue(this);
+
+    /// <summary>
+    /// Chapter 8's six Extras (pp.121-123): printed stat blocks for the people a GM did not
+    /// build — Civilian, Cop, Cop Detective, Commando, Crime Lord, Mook. Each carries the
+    /// book's own Edge, Health and Ability ranks rather than a tier's Hero Point budget, so
+    /// nothing here is costed or validated — <c>npc/</c> hands one back as a stat block, not a
+    /// build.
+    /// </summary>
+    public IReadOnlyList<ExtraModel> Extras =>
+        _extras ??= Load<List<ExtraModel>>("npc_extras.json");
+
+    public ExtraModel? GetExtra(string id) =>
+        (_extraMap ??= Extras.ToDictionary(x => x.Id)).GetValueOrDefault(id);
 
     // ── Lookups ───────────────────────────────────────────────────────────
 

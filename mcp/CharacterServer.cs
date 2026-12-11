@@ -33,6 +33,7 @@ public static class CharacterServer
     public const string CheckAlternateFormsTool = "check_alternate_forms";
     public const string CheckCompanionsTool = "check_companions";
     public const string CharacterSheetTool = "character_sheet";
+    public const string DesignNpcTool = "design_npc";
 
     /// <summary>
     /// What the client is told at the start of the session. Short on purpose — the policy is
@@ -83,6 +84,7 @@ public static class CharacterServer
         yield return McpServerTool.Create(tools.CheckAlternateForms, Named(CheckAlternateFormsTool));
         yield return McpServerTool.Create(tools.CheckCompanions, Named(CheckCompanionsTool));
         yield return McpServerTool.Create(tools.CharacterSheetText, Named(CharacterSheetTool));
+        yield return McpServerTool.Create(tools.DesignNpc, Named(DesignNpcTool));
     }
 
     private static McpServerToolCreateOptions Named(string name) => new()

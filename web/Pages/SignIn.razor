@@ -44,6 +44,33 @@
             <p role="alert">@nameProblem</p>
         }
 
+        @* **A visibility seam, not a permission — see <c>Identity.IsGm</c>.** Ticking this shows
+           the GM-side panels this app has: the NPC designer, a campaign's own creation and
+           settings, and a campaign's roster and approvals. It grants nothing on the server and
+           a player's own characters, their "Games you are in" list and their ability to join by
+           invite are unaffected either way — see docs/guide/browser.md. Off by default; an
+           account that already ran a campaign before this existed was ticked on once, by the
+           migration that added the column, so shipping this does not strand anybody.
+
+           Not wrapped in a `<Field>`: that component labels its control with its own `<label
+           for>`, and a checkbox that labels itself by wrapping — the idiom the Optional rules
+           list on Campaigns.razor already uses — would then sit inside a second, outer label. *@
+        <p>
+            <label class="small">
+                <input id="is-gm" type="checkbox" checked="@_who.IsGm"
+                       @onchange="e => SaveIsGm(e.Value is true)" disabled="@_savingIsGm" />
+                I am a GM
+            </label>
+        </p>
+        <p class="small muted">
+            Shows the NPC designer and the campaign tools for running a game. Players keep
+            everything they can already see, whether or not this is ticked.
+        </p>
+        @if (_isGmProblem is { } isGmProblem)
+        {
+            <p role="alert">@isGmProblem</p>
+        }
+
         @if (_offerToKeep)
         {
             @* Offered, never done by itself. This browser's anonymous character may not be
@@ -156,6 +183,8 @@ else
     private string _displayNameInput = "";
     private bool _savingName;
     private string? _nameProblem;
+    private bool _savingIsGm;
+    private string? _isGmProblem;
 
     protected override async Task OnInitializedAsync()
     {
@@ -307,6 +336,24 @@ else
 
         if (saved) SetWho(await Accounts.CurrentAsync());
         else _nameProblem = "That name could not be saved. Try again.";
+    }
+
+    /// <summary>
+    /// Tick or untick "I am a GM". See <see cref="Accounts.SetIsGmAsync"/> for what this does and
+    /// does not change — a visibility seam over this browser's own GM-side panels, and nothing on
+    /// the server.
+    /// </summary>
+    private async Task SaveIsGm(bool wanted)
+    {
+        _savingIsGm = true;
+        _isGmProblem = null;
+
+        var saved = await Accounts.SetIsGmAsync(wanted);
+
+        _savingIsGm = false;
+
+        if (saved) SetWho(await Accounts.CurrentAsync());
+        else _isGmProblem = "That could not be saved. Try again.";
     }
 
     private async Task OfferToKeepAnythingLeftBehind()

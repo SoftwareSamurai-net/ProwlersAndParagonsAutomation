@@ -629,15 +629,21 @@ public sealed class AccountTests
     }
 
     /// <summary>
-    /// The identity that arrives over the wire carries a key and a name and nothing else.
+    /// The identity that arrives over the wire carries a key, a name, and the "I am a GM"
+    /// preference, and nothing else.
     ///
-    /// <para>Asserted by reflection rather than by naming the two, because the point is the
+    /// <para>Asserted by reflection rather than by naming the three, because the point is the
     /// omissions: no claims, no token, no expiry, no email address. A field added to
     /// <see cref="Identity"/> is a decision about what this project stores about people, and it
     /// should not be possible to make it without this failing.</para>
+    ///
+    /// <para><b><see cref="Identity.IsGm"/> earned its place here rather than widening the
+    /// omissions list</b>: unlike a claim or a token, it is not a grant of anything — a visibility
+    /// seam the account ticks for itself, the same shape as the name beside it. See its own XML
+    /// doc for the distinction this test is not meant to erode.</para>
     /// </summary>
     [Fact]
-    public void AnIdentityIsAKeyAndANameAndNothingElse()
+    public void AnIdentityIsAKeyANameAndTheGmFlagAndNothingElse()
     {
         var carried = typeof(Identity)
             .GetProperties(System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.Instance)
@@ -646,7 +652,7 @@ public sealed class AccountTests
             .OrderBy(name => name, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.Equal(["DisplayName", "Key"], carried);
+        Assert.Equal(["DisplayName", "IsGm", "Key"], carried);
     }
 
     private static string RepoRoot()

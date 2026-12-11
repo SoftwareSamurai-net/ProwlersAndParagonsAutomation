@@ -22,6 +22,12 @@
         <!-- Where the rules are, and what the two arguments meant. Shared with mcp-play/ so
              there is one copy of a refusal this repository has corrected three times. -->
         <ProjectReference Include="..\mcp-shared\ProwlersAndParagons.McpShared.csproj" />
+
+        <!-- design_npc wraps the same NpcDesigner the headless `npc` command does. npc/
+             references only engine/ and holds no filesystem of its own, so this is a second
+             top-layer host consuming it rather than an inversion of the one dependency rule
+             this architecture has. -->
+        <ProjectReference Include="..\npc\ProwlersAndParagons.Npc.csproj" />
     </ItemGroup>
 
     <ItemGroup>

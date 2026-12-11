@@ -457,6 +457,43 @@ Ch.2 states it twice — once for Abilities (p.17), once for Talents (p.18): **n
 - **`campaign_cost_min` / `campaign_cost_max` are on the one entry whose printed text hands its price to the table, and they are a transcription of that text.** Ch.2 p.31 prices Immortality at 3 HP flat and then says "In a game where Heroes can die, GMs should charge more for this — somewhere between 6 and 12 Hero Points" — a range where every other entry prints a number. The structured pair exists so `CharacterValidator` can bound a campaign's house price without a figure being written into C#, which would be a price this project had invented and the rules audit could never hold to a page. **The prose stays the source**: `PowerDataTests.ImmortalitysCampaignCostRangeIsWhatItsOwnDescriptionSays` reads the sentence back out of the shipped data and takes the two numbers *it* names, because asserting literals beside it would pass over prose rewritten to say 8. `OnlyImmortalityHandsItsPriceToTheTable` keeps the set at one, with the non-empty control — a second entry gaining the pair would be a house-rule surface the book does not print for it, which is what `available_pros` was one field over.
 - `gear_features.json` holds the twelve Ch.6 custom features. `cost_type` is `flat` (with `cost`) or `flat_variable` (with `cost_range`, for the two the rulebook prices at 1 to 2 HP).
 
+## Chapter 8's Extras and the Super Mook rule: a stat block, not a costed build
+
+`data/rules/npc_extras.json` holds Chapter 8's six printed Extras — Civilian, Cop, Detective,
+Commando, Crime Lord, Mook (pp.121-123) — plus the Super Mook rule (p.111). It is read by
+`RulesRepository.Extras` into `List<ExtraModel>`, the same lazy-loaded, `snake_case`-deserialized
+pattern every other rules file uses. It is a flat filename rather than a file nested under a
+`npc/` subdirectory: `RulesRepository`'s own file glob (`Directory.GetFiles(path, "*.json")`) is
+non-recursive, so a nested file would simply never load, silently.
+
+- **Neither path here is priced or validated.** `NpcDesigner.DesignStatBlock` (kinds `extra` and
+  `mook`, see `npc/NpcDesigner.cs`) answers an `NpcStatBlock`, never an `NpcDesign` — no tier, no
+  Hero Point spend, no `ValidationResult`. The book prints an Extra's stat block outright; running
+  it through `CostCalculator`/`CharacterValidator` would be pricing a thing the rulebook has
+  already decided the price of, which is nothing.
+- **An Extra is named, not built.** `extra: "cop"` answers exactly the printed Edge, Health, gear,
+  Flaws and specialties for that one entry — no request field changes what comes back besides
+  which Extra was asked for.
+- **An ad-hoc Super Mook is a Threat rank, not a sheet.** p.111's rule: every Ability at the Threat
+  rank, a named specialty Power at that same rank (or a stated `specialty_rank`), and any named
+  weak Abilities at half the Threat rank, rounded up. `threat_ranks` already lives in
+  `data/rules/play/combat.json` for the play engine's own purposes; it is not duplicated here,
+  since `engine/`/`npc/` cannot read `data/rules/play/` and the category labels it carries are not
+  needed for this rule.
+- **No divergence from the book — Edge and Health run the engine's ordinary formulas, same as
+  every other sheet.** p.111's own worked example for a Threat of 6 answers "9 Edge (splitting the
+  difference between the Abilities used to calculate Edge) and 6 Health" for one specific
+  fire-wielding villain, who has Perception marked as a weak Edge Ability at half the Threat rank
+  (3) against Agility and Intellect at the full rank (6): `DerivedStatsCalculator`'s ordinary
+  Edge = Perception + max(Agility, Intellect) gives 3 + 6 = 9 for that villain. A Super Mook with
+  no weak Abilities named runs the same formula over Abilities that are all at the full Threat
+  rank, so it answers 12 instead — a different set of Abilities, not a different formula. Health
+  is unaffected either way — it is just the flat Threat rank, with no formula to diverge on.
+  Recorded here because the 9-vs-12 gap could otherwise read as a bug.
+- **Checked figure by figure against `data/rulebook/`'s Chapter 8 extraction, not trusted from any
+  other draft.** `ExtrasDataTests` pins every printed number; the only discrepancy found against an
+  earlier, non-authoritative copy of this data was a dropped flavour word on Civilian's gear line
+  — no number was wrong.
 
 ## A table's house rules: priced from the sheet, bounded by the data, never read from a campaign
 

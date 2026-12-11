@@ -93,7 +93,7 @@ export async function recordFailure(db, { category, route, kind, detail, referen
 // gets one from the session join instead — the same restriction the id lookup note above
 // records, so this stays a private helper rather than a second way in.
 async function userByEmail(db, email) {
-    return await db.prepare('SELECT id, email, display_name FROM users WHERE email = ?')
+    return await db.prepare('SELECT id, email, display_name, is_gm FROM users WHERE email = ?')
         .bind(email).first();
 }
 
@@ -130,6 +130,23 @@ export async function setDisplayName(db, { userId, displayName }) {
         .bind(displayName, userId).run();
 }
 
+/**
+ * Change the signed-in account's own "I am a GM" preference, and nobody else's.
+ *
+ * <p><b>Scoped by construction, the same way {@link setDisplayName} is</b>: `id` is the only
+ * thing in the `WHERE`, and it comes off the session the caller already authenticated with —
+ * there is no address and no id in the body, so this statement has no way to reach a row other
+ * than the caller's own.</p>
+ *
+ * <p><b>This is storage for a UI preference, not a permission grant.</b> Nothing reads this
+ * column to decide whether a request may proceed; every owner check and membership check in this
+ * file is unchanged. See `d1/migrations/0013_gm_flag.sql`.</p>
+ */
+export async function setIsGm(db, { userId, isGm }) {
+    await db.prepare('UPDATE users SET is_gm = ? WHERE id = ?')
+        .bind(isGm ? 1 : 0, userId).run();
+}
+
 export async function putLoginToken(db, { tokenHash, email, expiresAt }) {
     await db.prepare('INSERT INTO login_tokens (token_hash, email, expires_at) VALUES (?, ?, ?)')
         .bind(tokenHash, email, expiresAt).run();
@@ -162,7 +179,7 @@ export async function createSession(db, { idHash, userId, expiresAt, now }) {
 /** Whoever a live session belongs to. Expiry is part of the query, never a check afterwards. */
 export async function sessionUser(db, { idHash, now }) {
     return await db.prepare(
-        'SELECT u.id, u.email, u.display_name FROM sessions s '
+        'SELECT u.id, u.email, u.display_name, u.is_gm FROM sessions s '
         + 'JOIN users u ON u.id = s.user_id '
         + 'WHERE s.id_hash = ? AND s.expires_at > ?')
         .bind(idHash, now).first();

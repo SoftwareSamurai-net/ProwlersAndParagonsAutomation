@@ -5,6 +5,7 @@ using ModelContextProtocol.Protocol;
 using ProwlersAndParagonsAutomation.Engine;
 using ProwlersAndParagonsAutomation.Engine.Models;
 using ProwlersAndParagonsAutomation.Mcp;
+using ProwlersAndParagonsAutomation.Npc;
 
 namespace ProwlersAndParagonsAutomation.Tests;
 
@@ -61,17 +62,17 @@ public sealed class McpServerTests
     /// asserted, so a tool that quietly stops being served fails here.
     /// </summary>
     /// <summary>
-    /// The eight names a stranger's configuration and an assistant's tool calls use, written
+    /// The nine names a stranger's configuration and an assistant's tool calls use, written
     /// out rather than taken from the constants that produce them.
     /// </summary>
     private static readonly string[] WireNames =
     [
         "character_sheet", "check_alternate_forms", "check_character", "check_companions",
-        "creation_guide", "list_options", "power_detail", "search_powers"
+        "creation_guide", "design_npc", "list_options", "power_detail", "search_powers"
     ];
 
     [Fact]
-    public async Task TheServerServesTheEightToolsUnderTheirWireNames()
+    public async Task TheServerServesTheNineToolsUnderTheirWireNames()
     {
         await WithClient(async client =>
         {
@@ -893,6 +894,76 @@ public sealed class McpServerTests
             Assert.False(report["ok"]!.GetValue<bool>());
             Assert.Equal("NO_CHARACTER", report["problem"]!["code"]!.GetValue<string>());
         }
+    }
+
+    // ── Designing an NPC ─────────────────────────────────────────────────
+
+    /// <summary>
+    /// The same class of refusal <see cref="APayloadThatIsNotACharacterIsReportedRatherThanThrown"/>
+    /// covers for a character, for a request instead: nothing here throws across the transport,
+    /// whatever a client sends. A JSON client sends an empty call at least once, and a misspelled
+    /// field is refused rather than silently answering for a civilian nobody asked for.
+    /// </summary>
+    [Theory]
+    [InlineData("null", "NO_REQUEST")]
+    [InlineData("\"\"", "NO_REQUEST")]
+    [InlineData("{ \"knid\": \"extra\" }", "REQUEST_UNREADABLE")]
+    [InlineData("{ \"kind\": \"extra\", \"threat\": \"six\" }", "REQUEST_UNREADABLE")]
+    public void ARequestThatIsNotAnNpcRequestIsReportedRatherThanThrown(string payload, string code)
+    {
+        var answer = Parse(Tools().DesignNpc(Element(payload)));
+
+        Assert.False(answer["ok"]!.GetValue<bool>());
+        Assert.Equal(code, answer["problem"]!["code"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The empty-argument case, exactly as <see cref="NoCharacterAtAllIsAnAnswerRatherThanACrash"/>
+    /// covers for a character already in the caller's hand.
+    /// </summary>
+    [Fact]
+    public void NoRequestAtAllIsAnAnswerRatherThanACrash()
+    {
+        var answer = Parse(Tools().DesignNpc(default));
+
+        Assert.False(answer["ok"]!.GetValue<bool>());
+        Assert.Equal("NO_REQUEST", answer["problem"]!["code"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// A request that reads fine but makes no sense to <see cref="NpcDesigner"/> — the one
+    /// refusal design_npc has that check_character does not, because nothing about a
+    /// submitted character can be "not a stat-block kind".
+    /// </summary>
+    [Fact]
+    public void AKindNpcDesignerRefusesComesBackAsAProblemNotAnException()
+    {
+        var answer = Parse(Tools().DesignNpc(Element("""{ "kind": "mook" }""")));
+
+        Assert.False(answer["ok"]!.GetValue<bool>());
+        Assert.Equal("REQUEST_REFUSED", answer["problem"]!["code"]!.GetValue<string>());
+    }
+
+    /// <summary>
+    /// The happy path for each family design_npc answers: a costed Foe spending its tier's
+    /// budget, and a Chapter 8 stat block spending none at all.
+    /// </summary>
+    [Fact]
+    public void DesignNpcAnswersAFoeAndAStatBlockInTheirOwnShapes()
+    {
+        var foe = Parse(Tools().DesignNpc(Element(
+            """{"name": "Test Foe", "kind": "foe", "tier": "standard", "powers": ["blast"]}""")));
+
+        Assert.True(foe["ok"]!.GetValue<bool>());
+        Assert.NotNull(foe["hero_points"]);
+        Assert.NotNull(foe["character"]);
+
+        var extra = Parse(Tools().DesignNpc(Element("""{"kind": "extra", "extra": "detective"}""")));
+
+        Assert.True(extra["ok"]!.GetValue<bool>());
+        Assert.Equal("extra", extra["kind"]!.GetValue<string>());
+        Assert.Null(extra["hero_points"]);
+        Assert.Equal(8, extra["derived"]!["edge"]!.GetValue<int>());
     }
 
     // ── The sheet ─────────────────────────────────────────────────────────

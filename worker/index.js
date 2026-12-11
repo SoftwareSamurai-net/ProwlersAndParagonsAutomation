@@ -164,6 +164,16 @@ async function route(request, env, deps) {
         return only('PUT', method, () => auth.setDisplayName(request, env, deps, user));
     }
 
+    // Its own address for the same reason display-name above has one: this is a UI preference,
+    // not a permission, so it needs no gate beyond being signed in — anybody may tick it for
+    // their own account.
+    if (path === '/api/me/is-gm') {
+        const user = await auth.currentUser(request, env, deps);
+        if (!user) return fail(401, 'Sign in first.');
+
+        return only('PUT', method, () => auth.setIsGm(request, env, deps, user));
+    }
+
     // Everything below needs somebody to be signed in, and asks once. A route that fetched its
     // own user would be a route that could forget to.
     if (path === '/api/characters' || path.startsWith('/api/characters/')

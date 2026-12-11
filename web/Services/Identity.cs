@@ -20,7 +20,23 @@ namespace ProwlersAndParagonsAutomation.Web.Services;
 /// <param name="DisplayName">
 /// What to call them on screen, or null when nobody has said. Null is the anonymous case.
 /// </param>
-public sealed record Identity(string Key, string? DisplayName)
+/// <param name="IsGm">
+/// Whether this account has ticked "I am a GM" on its own account panel.
+///
+/// <para><b>A visibility seam, not a permission — and that is the whole of what it is for.</b>
+/// It decides which of the browser's GM-side panels are drawn for whoever is reading them: the
+/// NPC designer, a campaign's own creation and settings, and a campaign's roster and approvals.
+/// It grants nothing server-side and nothing here may read it as a reason to allow or refuse a
+/// request — the same discipline <see cref="IsSignedIn"/>'s own doc comment already states for
+/// the rules engine, applied one level up. Every owner check and membership check this app's
+/// server makes is unchanged by this field; see <c>docs/guide/accounts-server.md</c>.</para>
+///
+/// <para>Off by default, like the anonymous visitor below, and ticked by the reader
+/// themselves — see <see cref="Accounts.SetIsGmAsync"/>. An account that already owned a
+/// campaign before this field existed is an exception handled once, in the migration that added
+/// the column, not here: see <c>d1/migrations/0013_gm_flag.sql</c>.</para>
+/// </param>
+public sealed record Identity(string Key, string? DisplayName, bool IsGm = false)
 {
     /// <summary>
     /// Whether this is somebody the app can tell apart from anybody else.
@@ -39,7 +55,7 @@ public sealed record Identity(string Key, string? DisplayName)
     /// produces, so existing characters survive the introduction of identities. Renaming it
     /// orphans every saved character silently, which looks exactly like storage being cleared.</para>
     /// </summary>
-    public static Identity Anonymous { get; } = new("local", null);
+    public static Identity Anonymous { get; } = new("local", null, false);
 }
 
 /// <summary>

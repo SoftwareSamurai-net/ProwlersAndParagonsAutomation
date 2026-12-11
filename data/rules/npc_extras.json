@@ -1,0 +1,98 @@
+[
+  {
+    "id": "civilian",
+    "name": "Civilian",
+    "edge": 4,
+    "health": 2,
+    "abilities": {
+      "agility": 2, "perception": 2, "intellect": 2,
+      "toughness": 2, "might": 2, "willpower": 2
+    },
+    "gear": "Smartphone",
+    "flaws": null,
+    "minion_threat": 2,
+    "minion_threat_note": null,
+    "verified_fields": ["abilities", "edge", "health", "gear", "flaws", "minion_threat"],
+    "source_ref": "Ultimate Edition, Ch.8 Friends and Foes, p.121"
+  },
+  {
+    "id": "cop",
+    "name": "Cop",
+    "edge": 6,
+    "health": 3,
+    "abilities": {
+      "agility": 3, "perception": 3, "intellect": 2,
+      "toughness": 3, "might": 3, "willpower": 2
+    },
+    "gear": "Pistol 5d Ranged; Baton 4d (s) Melee; Pepper Spray Stun 6d (Close, Charges 3); handcuffs, radio",
+    "flaws": null,
+    "minion_threat": 3,
+    "minion_threat_note": "Shooters",
+    "verified_fields": ["abilities", "edge", "health", "gear", "flaws", "minion_threat"],
+    "source_ref": "Ultimate Edition, Ch.8 Friends and Foes, p.121"
+  },
+  {
+    "id": "detective",
+    "name": "Cop, Detective",
+    "edge": 8,
+    "health": 3,
+    "abilities": {
+      "agility": 3, "perception": 4, "intellect": 4,
+      "toughness": 3, "might": 3, "willpower": 3
+    },
+    "gear": "Pistol 5d Ranged; Pepper Spray Stun 6d (Close, Charges 3); handcuffs, radio",
+    "flaws": null,
+    "minion_threat": 3,
+    "minion_threat_note": "Shooters",
+    "verified_fields": ["abilities", "edge", "health", "gear", "flaws", "minion_threat"],
+    "source_ref": "Ultimate Edition, Ch.8 Friends and Foes, p.121"
+  },
+  {
+    "id": "commando",
+    "name": "Commando",
+    "edge": 7,
+    "health": 4,
+    "abilities": {
+      "agility": 4, "perception": 3, "intellect": 2,
+      "toughness": 4, "might": 4, "willpower": 3
+    },
+    "gear": "Assault Rifle 8d Ranged (Area, Two-Handed); Military Armor 5d; knife, pistol, night vision goggles, radio",
+    "flaws": null,
+    "minion_threat": 5,
+    "minion_threat_note": "Shooters",
+    "verified_fields": ["abilities", "edge", "health", "gear", "flaws", "minion_threat"],
+    "source_ref": "Ultimate Edition, Ch.8 Friends and Foes, p.121"
+  },
+  {
+    "id": "crime_lord",
+    "name": "Crime Lord",
+    "edge": 7,
+    "health": 3,
+    "abilities": {
+      "agility": 3, "perception": 3, "intellect": 4,
+      "toughness": 3, "might": 3, "willpower": 3
+    },
+    "gear": "Pistol 5d Ranged; Reinforced Cane 5d (s) Melee (Versatile)",
+    "flaws": "Enemy (honest cops)",
+    "minion_threat": 3,
+    "minion_threat_note": "Shooters",
+    "verified_fields": ["abilities", "edge", "health", "gear", "flaws", "minion_threat"],
+    "source_ref": "Ultimate Edition, Ch.8 Friends and Foes, p.122"
+  },
+  {
+    "id": "mook",
+    "name": "Mook",
+    "edge": 5,
+    "health": 4,
+    "abilities": {
+      "agility": 3, "perception": 2, "intellect": 2,
+      "toughness": 4, "might": 4, "willpower": 2
+    },
+    "gear": "Submachine Gun 5d Ranged (Area, Versatile); Pistol 5d Ranged; Brass Knuckles 5d (s) Melee",
+    "flaws": null,
+    "minion_threat": 3,
+    "minion_threat_note": "Shooters",
+    "verified_fields": ["abilities", "edge", "health", "gear", "flaws", "minion_threat"],
+    "source_ref": "Ultimate Edition, Ch.8 Friends and Foes, p.123"
+  }
+]

@@ -1304,6 +1304,7 @@ public sealed class CampaignApprovalTests
         var ctx = new RenderContext();
 
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
 
         var code = ctx.Api.Campaign(
             "g_0000000000000000000000", "Nightfall",
@@ -1318,6 +1319,7 @@ public sealed class CampaignApprovalTests
         Assert.NotNull(joined);
 
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
 
         return (ctx, joined!.Value.Id);
     }
@@ -1425,6 +1427,7 @@ public sealed class CampaignApprovalTests
         ctx.Api.SignedIn = ("u_player", "The Player");
         Assert.Equal(2, await store.SubmitAsync(membership, ASheet(might: 12), SheetMode.Hero));
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
 
         // The control on the race: the screen still shows the snapshot it drew, unchanged.
         Assert.Contains("6d", page.Find(".campaign-diff").TextContent, StringComparison.Ordinal);
@@ -1438,6 +1441,7 @@ public sealed class CampaignApprovalTests
 
         // …and, the assertion that makes this about a defect: the unseen snapshot is NOT the clone.
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
         var after = await store.ReadAsync(membership);
 
         Assert.Null(after!.Approved);
@@ -1505,6 +1509,7 @@ public sealed class CampaignApprovalTests
             "the resubmission never landed, so nothing is stale");
 
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
 
         await page.FindAll(".campaign-diff .btn")
             .First(b => b.TextContent.Contains("Approve", StringComparison.Ordinal))
@@ -1593,6 +1598,52 @@ public sealed class CampaignApprovalTests
         Assert.Contains("no game here for this account", page.Markup, StringComparison.Ordinal);
 
         // Nothing about the campaign or the character reaches the page.
+        Assert.DoesNotContain("Nightfall", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Ninefold", page.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <b>The account's own campaign still says "not yours" to a stranger who has not ticked the
+    /// flag either</b> — <see cref="Identity.IsGm"/> is a visibility seam, not the thing that
+    /// keeps this screen scoped to its owner, and it must not be checked first: a stranger with
+    /// the flag off is the one case that distinguishes "ownership first" from "the flag first",
+    /// since checking the flag ahead of ownership would answer "tick the box" instead of the
+    /// true reason, which is that there is no game here for this account at all.
+    /// </summary>
+    [Fact]
+    public async Task TheOwnershipCheckOutranksTheGmFlagForAStranger()
+    {
+        await using var ctx = (await AWaitingRequest()).Ctx;
+
+        ctx.Api.SignedIn = ("u_stranger", "Somebody Else");
+        ctx.Api.SignedInIsGm = false;
+
+        var page = ctx.Render<CampaignApproval>(
+            p => p.Add(c => c.Id, "g_0000000000000000000000"));
+
+        Assert.Contains("no game here for this account", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("GM's tool", page.Markup, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// <b>The GM's own roster is withheld from the GM's own account once the flag is off</b> — a
+    /// visibility seam an account can pull across its own tools, not a permission the server
+    /// tracks. See <see cref="Identity.IsGm"/>.
+    /// </summary>
+    [Fact]
+    public async Task TheGmsOwnRosterIsHiddenOnceTheFlagIsOff()
+    {
+        await using var ctx = (await AWaitingRequest()).Ctx;
+
+        ctx.Api.SignedInIsGm = false;
+
+        var page = ctx.Render<CampaignApproval>(
+            p => p.Add(c => c.Id, "g_0000000000000000000000"));
+
+        Assert.Contains("GM's tool", page.Markup, StringComparison.Ordinal);
+
+        // Nothing about the campaign or its players leaks into a panel that would rather say
+        // "tick the box" than draw the thing it is declining to show.
         Assert.DoesNotContain("Nightfall", page.Markup, StringComparison.Ordinal);
         Assert.DoesNotContain("Ninefold", page.Markup, StringComparison.Ordinal);
     }
@@ -1822,6 +1873,7 @@ public sealed class CampaignApprovalTests
 
         // The GM's half goes with it — there is no row left to hold the clone they accepted.
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
 
         var inbox = await memberships.InboxAsync();
 
@@ -1919,6 +1971,7 @@ public sealed class CampaignApprovalTests
         // The store still models the server's answer, which is what the worker suite drives
         // against real SQLite — the value is not reachable on this screen, and it is real.
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
 
         Assert.Equal(LeftOutcome.GameIsGone, await memberships.LeaveAsync(settled.Membership));
     }
@@ -1946,6 +1999,7 @@ public sealed class CampaignApprovalTests
         Assert.Contains("Changes pending", ctx.Render<Campaigns>().Markup, StringComparison.Ordinal);
 
         ctx.Api.SignedIn = ("u_gm", "The GM");
+        ctx.Api.SignedInIsGm = true;
 
         Assert.Equal(
             DecisionOutcome.Done,

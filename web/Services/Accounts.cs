@@ -258,7 +258,31 @@ public sealed class Accounts : IIdentitySource
             var who = await response.Content.ReadFromJsonAsync<Wired>(Wire);
             if (who?.Key is not { Length: > 0 }) return false;
 
-            Became(new Identity(who.Key, who.DisplayName));
+            Became(new Identity(who.Key, who.DisplayName, who.IsGm));
+
+            return true;
+        }
+        catch (Exception e) when (IsUnreachable(e)) { return false; }
+    }
+
+    /// <summary>
+    /// Tick or untick the signed-in account's own "I am a GM" preference. True when it was saved.
+    ///
+    /// <para><b>A visibility seam, not a permission — see <see cref="Identity.IsGm"/>.</b> There
+    /// is nothing here to authorise beyond being signed in: anybody may tick this for their own
+    /// account, the same way anybody may rename themselves.</para>
+    /// </summary>
+    public async Task<bool> SetIsGmAsync(bool isGm)
+    {
+        try
+        {
+            var response = await _http.PutAsJsonAsync("api/me/is-gm", new { isGm });
+            if (!response.IsSuccessStatusCode) return false;
+
+            var who = await response.Content.ReadFromJsonAsync<Wired>(Wire);
+            if (who?.Key is not { Length: > 0 }) return false;
+
+            Became(new Identity(who.Key, who.DisplayName, who.IsGm));
 
             return true;
         }
@@ -282,7 +306,7 @@ public sealed class Accounts : IIdentitySource
             var who = await response.Content.ReadFromJsonAsync<Wired>(Wire);
             if (who?.Key is null) return false;
 
-            Became(new Identity(who.Key, who.DisplayName));
+            Became(new Identity(who.Key, who.DisplayName, who.IsGm));
 
             return true;
         }
@@ -332,7 +356,7 @@ public sealed class Accounts : IIdentitySource
             var who = await response.Content.ReadFromJsonAsync<Wired>(Wire, deadline.Token);
 
             return who?.Key is { Length: > 0 } key
-                ? new Identity(key, who.DisplayName)
+                ? new Identity(key, who.DisplayName, who.IsGm)
                 : Identity.Anonymous;
         }
         catch (Exception e) when (IsUnreachable(e)) { return Identity.Anonymous; }
@@ -354,7 +378,7 @@ public sealed class Accounts : IIdentitySource
           or InvalidOperationException;     // no base address, or interop unavailable
 
     /// <summary>
-    /// What the server says about somebody: a key and a name, and nothing else.
+    /// What the server says about somebody: a key, a name, and the GM preference — nothing else.
     ///
     /// <para>It matches <see cref="Identity"/> exactly, and the omissions are the design — no
     /// claims, no token, no expiry, no email address. Adding a field here means adding it to
@@ -362,5 +386,6 @@ public sealed class Accounts : IIdentitySource
     /// </summary>
     private sealed record Wired(
         [property: JsonPropertyName("key")] string? Key,
-        [property: JsonPropertyName("displayName")] string? DisplayName);
+        [property: JsonPropertyName("displayName")] string? DisplayName,
+        [property: JsonPropertyName("isGm")] bool IsGm = false);
 }

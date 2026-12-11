@@ -35,6 +35,15 @@
 
 <h1>Campaigns</h1>
 
+@* **The GM tooling below the sign-in gate is behind its own seam, `_isGm`.** Visibility only —
+   see `Identity.IsGm` and `docs/guide/browser.md`. A player who has never ticked "I am a GM"
+   never sees the NPC designer link, the campaign-creation panel, or the settings a running game
+   carries; "Games you are in" further down draws for everybody signed in, GM or not. *@
+@if (_isGm)
+{
+    <p class="small"><a href="campaign/npc">Design an NPC</a> — a Foe, a hero, or a Chapter 8 stat block, for your own table.</p>
+}
+
 @if (_available is false)
 {
     @* Said before anything else, because every control below it would do nothing. *@
@@ -51,6 +60,17 @@ else if (_available is null)
 }
 else
 {
+    @if (!_isGm)
+    {
+        <Panel Title="Games you run">
+            <p class="small muted">
+                Tick "I am a GM" on <a href="signin">your account</a> to create and run a campaign
+                here. Nothing below is affected — your own games are still listed underneath.
+            </p>
+        </Panel>
+    }
+    else
+    {
     <Panel Title="Games you run" Aside="@RunAside">
         @if (_running.Count == 0)
         {
@@ -280,6 +300,7 @@ else
             </div>
         }
     </Panel>
+    }
 
     <Panel Title="Games you are in" Aside="@InAside">
         @* **What the character on screen and its campaign disagree about, said where its games
@@ -664,6 +685,7 @@ else
     /// in, on every visit, for as long as the round trip takes.</para>
     /// </summary>
     private bool? _available;
+    private bool _isGm;
 
     private IReadOnlyList<SavedCampaignSummary> _running = [];
 
@@ -1447,6 +1469,11 @@ else
     private async Task Refresh()
     {
         _available = await Store.IsAvailableAsync();
+
+        // **A visibility seam, not a permission — see `Identity.IsGm`.** This decides whether the
+        // "Games you run" panel below is drawn at all; it changes nothing about what the account
+        // may do, and "Games you are in" draws regardless of it.
+        _isGm = _available is true && (await Accounts.CurrentAsync()).IsGm;
 
         if (_available is not true)
         {

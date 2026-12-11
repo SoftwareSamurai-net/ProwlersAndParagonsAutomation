@@ -2,6 +2,7 @@
 @inject CharacterSession Session
 @inject AccountCampaignStore Store
 @inject ApiMembershipStore Memberships
+@inject Accounts Accounts
 
 @* What is waiting for a decision in one campaign, and the diff each request amounts to.
 
@@ -37,6 +38,13 @@ else if (_state == Reading.NotYours)
 {
     <Panel Title="Not this campaign">
         <p>Nothing is wrong — there is simply no game here for this account.</p>
+        <p><a href="campaign">Back to your campaigns</a></p>
+    </Panel>
+}
+else if (_state == Reading.NotAGm)
+{
+    <Panel Title="This is a GM's tool">
+        <p>Tick "I am a GM" on <a href="signin">your account</a> to see your players and decide what they send.</p>
         <p><a href="campaign">Back to your campaigns</a></p>
     </Panel>
 }
@@ -623,6 +631,16 @@ else
         /// </summary>
         NotYours,
 
+        /// <summary>
+        /// Signed in, and this account has not ticked "I am a GM" — see <c>Identity.IsGm</c>.
+        ///
+        /// <para><b>A visibility seam, not a security boundary</b>: the server's own scoping —
+        /// which is what <see cref="NotYours"/> above actually relies on — is unchanged by this
+        /// flag and stays the real gate. This state only decides whether the browser draws the
+        /// roster and approvals screen for an account that has not asked to see GM tooling.</para>
+        /// </summary>
+        NotAGm,
+
         /// <summary>Read.</summary>
         Read,
     }
@@ -933,6 +951,30 @@ else
         if (!await Store.IsAvailableAsync())
         {
             _state = Reading.NotSignedIn;
+            return;
+        }
+
+        // **Ownership first, and cheaply — before anything this campaign holds is read.** The
+        // list is the server's own scoping, which this flag does not touch and which stays the
+        // real security boundary: a stranger is told "not yours", never "tick the box", and
+        // learns the campaign's name no more than before this flag existed. Asked again, rather
+        // than threaded out of <see cref="Refresh"/>, because this is one more list read against
+        // a game not yet opened, not the campaign's own payload or its roster.
+        if ((await Store.ListAsync()).All(c => c.Id != asked))
+        {
+            _state = Reading.NotYours;
+            return;
+        }
+
+        // **A visibility seam, checked only once ownership itself is settled, and before this
+        // account's own copy of the campaign is opened.** `Reading.NotAGm` is the one other early
+        // return here that is this flag's doing rather than the server's; every field `Refresh`
+        // would set stays unset, so the heading at the top of this page — which draws from
+        // `_label` whatever `_state` is — has nothing of this campaign's to show. See
+        // `Identity.IsGm`.
+        if (!(await Accounts.CurrentAsync()).IsGm)
+        {
+            _state = Reading.NotAGm;
             return;
         }
 

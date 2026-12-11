@@ -1,6 +1,6 @@
 # The two assisted-creation surfaces
 
-Read before touching `mcp/`, `mcp-play/`, `mcp-shared/` or `cli/Headless/`: the question policy, the eight tools, the standard-output discipline, the `build --from` contract, and the second server that runs fights.
+Read before touching `mcp/`, `mcp-play/`, `mcp-shared/` or `cli/Headless/`: the question policy, the nine tools, the standard-output discipline, the `build --from` contract, and the second server that runs fights.
 
 > Part of the guide set indexed by [`CLAUDE.md`](../../CLAUDE.md). Read that first; it carries the
 > disciplines that apply whatever you are working on. **Open work lives in
@@ -61,6 +61,29 @@ Read before touching `mcp/`, `mcp-play/`, `mcp-shared/` or `cli/Headless/`: the 
 - **It designs; the engine decides.** `npc/` proposes one rank at a time and takes it back if `CostCalculator.TotalCost` goes over the budget or `CharacterValidator.Validate` reports a new error, so nothing in `npc/` or here computes a Hero Point. Its rules are in `NpcDesigner`'s doc comment and PROGRESS.md item 48.
 - **`npc/` is setting-free and has no filesystem**, like `engine/`. Whoever calls it supplies the person; the Blood and Justice vault's live map calls it with a census NPC.
 - `CommandLine` takes the command as an optional last argument, so a caller that only builds and pushes need not construct it; without it, `npc` is an unknown verb.
+- **Two more kinds are stat blocks, not costed builds.** `{"kind": "extra", "extra": "cop"}` is
+  one of Chapter 8's six printed Extras (civilian, cop, detective, commando, crime_lord, mook —
+  pp.121-123), read out of `data/rules/npc_extras.json` via `RulesRepository.Extras`; `extra`
+  falls back to `name` when unset, so `{"kind": "extra", "name": "Cop"}` works too. `{"kind":
+  "mook", "threat": 6, "powers": ["blast"], "weak_traits": ["intellect"]}` is an ad-hoc Super
+  Mook (p.111): every Ability at the Threat rank, half (rounded up) for any named in
+  `weak_traits`, and each of `powers` as a specialty at `specialty_rank` (the Threat rank if
+  unset). `NpcDesigner.IsStatBlockKind` tells the two families apart; a stat block's report has
+  no `hero_points`, `trait_cap` or `issues` — there is no budget and nothing was validated. The
+  Super Mook's Edge is the engine's ordinary formula read off the Threat-derived Abilities
+  (12 for Threat 6), not the book's own worked example (9), which only shows its GM "splitting
+  the difference" rather than a reproducible rule; Health matches the book exactly (the flat
+  Threat rank) either way. This is a deliberate interpretation, recorded here and in
+  `NpcDesigner`'s doc comment rather than re-derived from the tool descriptions.
+
+## The ninth MCP tool: `design_npc`
+
+`design_npc` wraps the same `NpcDesigner` the `npc` command above wraps, so a model can design a
+Foe, a hero, or either stat-block kind without a caller spinning up a CLI process. `mcp/` cannot
+reference `cli/` — that would invert the one dependency rule this architecture has — so the
+report is written a second time in `CharacterTools.DesignNpc` rather than shared; what is shared
+is `NpcDesigner` itself. The one visible difference from the CLI report: there is no `exit_code`,
+because MCP has no process exit to report.
 
 ## The MCP server
 
@@ -89,7 +112,7 @@ questions about the rules. It does not replace `build --from`; both call the sam
   deliberately ordinary at, and Source** — and the second is the one a model is most tempted
   to answer silently. Everything else is decided and *shown*. The reasoning for each is in the
   document; do not re-derive it from the tool descriptions.
-- **Eight tools, chosen by what a conversation needs rather than by mirroring the engine.**
+- **Nine tools, chosen by what a conversation needs rather than by mirroring the engine.**
   `cost_character` beside `validate_character` is the engine's API: no turn of a conversation
   wants a price without knowing whether the thing priced is allowed, and a separate costing
   tool is an invitation to quote a number for a character that breaks a rule. So
@@ -116,6 +139,15 @@ questions about the rules. It does not replace `build --from`; both call the sam
   way `build --from`'s `roster.alternate_forms` does (see below), and refuses two entries under
   one id exactly as the engine does. A member whose own JSON does not parse is named in
   `unreadable` and left out of the roster passed to the engine, rather than guessed at.
+- **`design_npc` is the ninth, and the one tool that generates an NPC rather than checking a
+  character the caller already wrote.** It wraps `npc/`'s `NpcDesigner` — the same designer
+  `cli/Headless/NpcCommand` wraps, see below — so `foe`/`hero` spend a whole tier's Hero Point
+  budget through the engine exactly as `check_character` would judge the result, with any Power
+  the budget could not carry dropped and said so. `extra` and `mook` are stat blocks instead
+  (Chapter 8, pp.111, 121-123): no tier, no Hero Points, no validation, just the book's own
+  Edge, Health and Abilities. `mcp/` cannot reference `cli/`, so this report is written out a
+  second time rather than shared — the same choice `Judgement`'s own doc comment explains for
+  `check_character` against `build`.
 - **Standard output carries the protocol and nothing else.** Everything said to a human goes to
   standard error. `McpStdioTests` checks this twice, and needs both: it reads the source for
   `Console.` followed by anything but `Error` (not for `Console.WriteLine`, because

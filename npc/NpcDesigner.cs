@@ -59,6 +59,12 @@ public sealed class NpcDesigner
     /// <summary>A god-tier sheet's budget when the request gives none.</summary>
     public const int DefaultGodBudget = 250;
 
+    /// <summary>The request's kind word for one of Chapter 8's six printed Extras.</summary>
+    public const string ExtraKind = "extra";
+
+    /// <summary>The request's kind word for Chapter 8 p.111's Super Mook rule.</summary>
+    public const string MookKind = "mook";
+
     private const string GodTierBase = "iconic";
     private const string Package = "hero_package";
     private const string DefaultSource = "innate";
@@ -87,13 +93,25 @@ public sealed class NpcDesigner
     private readonly RulesRepository _rules;
     private readonly CostCalculator _costs;
     private readonly CharacterValidator _validator;
+    private readonly DerivedStatsCalculator _derived;
 
-    public NpcDesigner(RulesRepository rules, CostCalculator costs, CharacterValidator validator)
+    /// <summary><paramref name="derived"/> is optional so existing callers that build a budgeted
+    /// Foe or hero through <see cref="Design"/> need not supply one; a stat block built through
+    /// <see cref="DesignStatBlock"/> reads Edge and Health off it.</summary>
+    public NpcDesigner(RulesRepository rules, CostCalculator costs, CharacterValidator validator,
+        DerivedStatsCalculator? derived = null)
     {
         _rules = rules;
         _costs = costs;
         _validator = validator;
+        _derived = derived ?? new DerivedStatsCalculator(rules);
     }
+
+    /// <summary><see cref="ExtraKind"/> or <see cref="MookKind"/>: a request for
+    /// <see cref="DesignStatBlock"/> rather than for <see cref="Design"/>.</summary>
+    public static bool IsStatBlockKind(string? kind) =>
+        string.Equals(kind, ExtraKind, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(kind, MookKind, StringComparison.OrdinalIgnoreCase);
 
     /// <summary>Designs the sheet. Throws <see cref="ArgumentException"/> for a request it cannot start on.</summary>
     public NpcDesign Design(NpcRequest request)
@@ -200,6 +218,122 @@ public sealed class NpcDesigner
 
         var validation = _validator.Validate(sheet);
         return new NpcDesign(sheet, budget, _costs.TotalCost(sheet), dropped, validation, god);
+    }
+
+    /// <summary>
+    /// Designs an <see cref="ExtraKind"/> or <see cref="MookKind"/> stat block: Chapter 8's
+    /// printed people (pp.121-123), or an ad-hoc Super Mook built from a Threat rank (p.111).
+    /// Neither spends a Hero Point or carries a tier, so unlike <see cref="Design"/> nothing
+    /// here calls <see cref="CostCalculator"/> or <see cref="CharacterValidator"/> — there is
+    /// nothing in the rulebook to validate a stat block against.
+    ///
+    /// <para><b>A Super Mook's Edge and Health use the book's own ordinary formula, not a
+    /// separate rule.</b> Ch.8 p.111 works one example — a 6d Threat rank "effectively 6d in
+    /// most Traits" — for a specific fire-wielding villain who ends up with "9 Edge (splitting
+    /// the difference between the Abilities used to calculate Edge) and 6 Health". That 9 is not
+    /// a different formula: it is <see cref="DerivedStatsCalculator"/>'s ordinary Edge =
+    /// Perception + max(Agility, Intellect), applied to a villain who has Perception as a weak
+    /// Edge Ability at half the Threat rank (3) against Agility and Intellect at the full rank
+    /// (6) — 3 + 6 = 9. A Super Mook with no weak Abilities named has every Ability at the full
+    /// Threat rank, so the same formula answers 12 instead — a different set of Abilities, not a
+    /// different formula. This method builds the ordinary six Abilities at the Threat rank (half,
+    /// rounded up, for any named in <see cref="NpcRequest.WeakTraits"/>) and reads Edge and
+    /// Health off them through <see cref="DerivedStatsCalculator"/>, the same formula every other
+    /// sheet in this project uses.
+    /// </para>
+    /// </summary>
+    /// <exception cref="ArgumentException">An unusable kind, Extra id, Threat rank or specialty.</exception>
+    public NpcStatBlock DesignStatBlock(NpcRequest request)
+    {
+        ArgumentNullException.ThrowIfNull(request);
+        return request.Kind?.Trim().ToLowerInvariant() switch
+        {
+            ExtraKind => DesignExtra(request),
+            MookKind => DesignMook(request),
+            _ => throw new ArgumentException(
+                $"'{request.Kind}' is not a stat-block kind. A stat block is '{ExtraKind}' or '{MookKind}'.")
+        };
+    }
+
+    private NpcStatBlock DesignExtra(NpcRequest request)
+    {
+        var wanted = request.Extra ?? request.Name;
+        if (string.IsNullOrWhiteSpace(wanted))
+            throw new ArgumentException(
+                $"A '{ExtraKind}' request needs 'extra': which of the six — "
+                + string.Join(", ", _rules.Extras.Select(e => e.Id)) + ".");
+
+        var model = _rules.Extras.FirstOrDefault(e => Same(e.Id, wanted) || Same(e.Name, wanted))
+                    ?? throw new ArgumentException(
+                        $"'{wanted}' is not an Extra. The Extras are "
+                        + string.Join(", ", _rules.Extras.Select(e => e.Id)) + ".");
+
+        var gear = model.Gear.Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
+
+        return new NpcStatBlock(
+            Kind: ExtraKind,
+            Name: string.IsNullOrWhiteSpace(request.Name) ? model.Name : request.Name.Trim(),
+            Edge: model.Edge,
+            Health: model.Health,
+            Abilities: new NpcStatBlockAbilities(
+                model.Abilities.Agility, model.Abilities.Perception, model.Abilities.Intellect,
+                model.Abilities.Toughness, model.Abilities.Might, model.Abilities.Willpower),
+            Gear: gear,
+            Flaws: model.Flaws,
+            Specialties: new Dictionary<string, int>(),
+            MinionThreat: model.MinionThreat,
+            MinionThreatNote: model.MinionThreatNote,
+            Appearance: request.Appearance,
+            Dropped: [],
+            SourceRef: model.SourceRef);
+    }
+
+    private NpcStatBlock DesignMook(NpcRequest request)
+    {
+        if (request.Threat is not { } threat || threat < 1)
+            throw new ArgumentException(
+                $"A '{MookKind}' request needs 'threat': a Threat rank of at least 1 (Ch.8 p.111).");
+
+        var half = (int)Math.Ceiling(threat / 2.0); // Halves round up, p.7's Glossary.
+        var weak = request.WeakTraits.Select(Norm).ToHashSet(StringComparer.OrdinalIgnoreCase);
+        int Rank(string abilityId) => weak.Contains(Norm(abilityId)) ? half : threat;
+
+        var abilities = new NpcStatBlockAbilities(
+            Agility: Rank("agility"), Perception: Rank("perception"), Intellect: Rank("intellect"),
+            Toughness: Rank("toughness"), Might: Rank("might"), Willpower: Rank("willpower"));
+
+        var sheet = new CharacterSheet { Name = request.Name };
+        sheet.AbilityRanks["agility"] = abilities.Agility;
+        sheet.AbilityRanks["perception"] = abilities.Perception;
+        sheet.AbilityRanks["intellect"] = abilities.Intellect;
+        sheet.AbilityRanks["toughness"] = abilities.Toughness;
+        sheet.AbilityRanks["might"] = abilities.Might;
+        sheet.AbilityRanks["willpower"] = abilities.Willpower;
+
+        var dropped = new List<string>();
+        var specialties = new Dictionary<string, int>();
+        var specialtyRank = request.SpecialtyRank ?? threat;
+        foreach (var asked in request.Powers)
+        {
+            var model = FindPower(asked);
+            if (model is null) { dropped.Add($"{asked}: not a Power in data/rules/powers.json"); continue; }
+            specialties[model.Id] = specialtyRank;
+        }
+
+        return new NpcStatBlock(
+            Kind: MookKind,
+            Name: string.IsNullOrWhiteSpace(request.Name) ? "Super Mook" : request.Name.Trim(),
+            Edge: _derived.CalculateEdge(sheet),
+            Health: _derived.CalculateHealth(sheet),
+            Abilities: abilities,
+            Gear: [],
+            Flaws: null,
+            Specialties: specialties,
+            MinionThreat: threat,
+            MinionThreatNote: null,
+            Appearance: request.Appearance,
+            Dropped: dropped,
+            SourceRef: "Ultimate Edition, Ch.8 Friends and Foes, p.111");
     }
 
     private enum Bucket { Power, Ability, Talent }

@@ -257,7 +257,38 @@ export async function setDisplayName(request, env, deps, user) {
 
     await db.setDisplayName(env.DB, { userId: user.id, displayName });
 
-    return json(identityOf({ id: user.id, display_name: displayName }));
+    return json(identityOf({ id: user.id, display_name: displayName, is_gm: user.is_gm }));
+}
+
+/**
+ * Change the signed-in account's own "I am a GM" preference, and nobody else's.
+ *
+ * <p><b>A visibility seam, not a permission.</b> This flag decides nothing about what an
+ * account may do — every owner check and membership check elsewhere in this server is unchanged.
+ * All it does is tell the browser which of its GM-side panels to draw for the account reading
+ * them: the NPC designer, campaign creation and settings, and a campaign's roster and approvals.
+ * See `d1/migrations/0013_gm_flag.sql` and `docs/guide/browser.md`.</p>
+ *
+ * <p><b>Off by default and ticked by the reader themselves</b> — anybody may tick it for their
+ * own account; there is nothing here to authorise beyond being signed in. The one exception is
+ * the migration's one-time backfill for accounts that already owned a campaign, so shipping this
+ * does not strand an existing GM without their own tools.</p>
+ *
+ * <p>Refused only for a shape this cannot store — not a boolean at all — the same spirit as
+ * {@link setDisplayName}'s refusal of a shape it cannot render.</p>
+ */
+export async function setIsGm(request, env, deps, user) {
+    if (!sameOrigin(request)) return fail(403, 'This request did not come from this site.');
+
+    const body = await readJson(request);
+    if (!body) return fail(400, 'That request is too large or is not JSON.');
+
+    const submitted = body.value?.isGm;
+    if (typeof submitted !== 'boolean') return fail(400, 'That is not a value this can store.');
+
+    await db.setIsGm(env.DB, { userId: user.id, isGm: submitted });
+
+    return json(identityOf({ id: user.id, display_name: user.display_name, is_gm: submitted }));
 }
 
 /**
@@ -310,7 +341,7 @@ export async function currentUser(request, env, deps) {
  * address on this response would end up in every log the front end's host keeps, for no feature.
  */
 function identityOf(user) {
-    return { key: user.id, displayName: user.display_name };
+    return { key: user.id, displayName: user.display_name, isGm: Boolean(user.is_gm) };
 }
 
 /**

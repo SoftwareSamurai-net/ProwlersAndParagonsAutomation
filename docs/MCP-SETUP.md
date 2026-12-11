@@ -215,7 +215,15 @@ Claude reads the question policy, asks you what it genuinely cannot infer, propo
 
 You will be asked about two or three things and told about the rest: the tier, whether an effect you described is one Power or several, and what your character is deliberately ordinary at. Everything else — ranks, talents, which package, which flaw — is decided and shown to you, because a questionnaire is a worse interface than the wizard this repository already has. Ask for the sheet at the end and you get the printed one, not JSON.
 
-## The eight tools, and why eight
+## 4. Design an NPC instead
+
+> *"Design a Foe for this scene: a legendary-tier speedster, built around Super Speed."*
+
+`design_npc` is a different conversation from section 3: nobody there is building their own character, so there is no Q&A. Hand over a tier, `foe` or `hero`, and the Powers the person leans on, and it designs the whole sheet in one call — the same engine, costed and validated, with anything the budget could not carry dropped and said so.
+
+It also answers two requests section 3 has no shape for at all, because neither is a costed build: `{"kind": "extra", "extra": "cop"}` for one of Chapter 8's six printed Extras (civilian, cop, detective, commando, crime_lord, mook — pp.121-123), and `{"kind": "mook", "threat": 6}` for an ad-hoc Super Mook (p.111). Both come back as a stat block — Edge, Health and Abilities straight from the book, no tier and no Hero Points.
+
+## The nine tools, and why nine
 
 | | |
 |---|---|
@@ -227,6 +235,7 @@ You will be asked about two or three things and told about the rest: the tier, w
 | `check_alternate_forms` | Ch.2 p.21's Alternate Form family, checked over a roster `check_character` cannot see |
 | `check_companions` | Ch.2 p.55's Pet/Sidekick: an owner and their companions, checked over a roster, with the owner's Resolve counting the companions |
 | `character_sheet` | The printed sheet, as text |
+| `design_npc` | Designs a Foe's or a hero's whole sheet, or one of Chapter 8's stat blocks, rather than checking a character you wrote yourself |
 
 **Costing and validating are one tool on purpose.** `cost_character` beside `validate_character` is the engine's API rather than the conversation's: no turn of a conversation wants a price without knowing whether the thing priced is allowed, and a separate costing tool is an invitation to quote a number for a character that breaks a rule.
 

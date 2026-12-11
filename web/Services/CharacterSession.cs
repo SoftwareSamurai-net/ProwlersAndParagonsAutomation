@@ -45,6 +45,14 @@ public sealed class CharacterSession
     public ProConApplicability Applicability { get; }
     public SourceGrouping Grouping { get; }
 
+    /// <summary>
+    /// A fresh designer for <c>DesignNpc.razor</c> — the same one the headless npc command and
+    /// design_npc wrap, run here client-side. A page never injects the calculators it is built
+    /// from by name; see <see cref="Validator"/>'s own visibility.
+    /// </summary>
+    public ProwlersAndParagonsAutomation.Npc.NpcDesigner NewNpcDesigner() =>
+        new(Rules, Costs, Validator, Derived);
+
     /// <summary>Chapter 6's armour, weapons and equipment as pickable rows.</summary>
     public GearCatalogue Catalogue => Rules.Catalogue;
 

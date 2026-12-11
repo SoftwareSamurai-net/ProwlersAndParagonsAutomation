@@ -431,6 +431,16 @@ public sealed class McpStdioTests
             new JsonObject { ["character"] = hero.DeepClone() }, "CHARACTER SHEET");
         yield return (CharacterServer.CharacterSheetTool,
             new JsonObject { ["character"] = unpriceable.DeepClone() }, "NO_SHEET_TO_PRINT");
+
+        // The ninth: generating an NPC rather than checking one the caller already wrote. A
+        // stat-block kind, since it drives NpcDesigner.DesignStatBlock and StatBlockReport,
+        // which no other request shape here reaches at all.
+        yield return (CharacterServer.DesignNpcTool,
+            new JsonObject { ["request"] = new JsonObject { ["kind"] = "extra", ["extra"] = "cop" } },
+            "Shooters");
+        yield return (CharacterServer.DesignNpcTool,
+            new JsonObject { ["request"] = new JsonObject { ["kind"] = "mook" } },
+            "REQUEST_REFUSED");
     }
 
     /// <summary>One JSON-RPC request, on one line, which is what the framing requires.</summary>
