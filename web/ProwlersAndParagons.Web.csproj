@@ -90,6 +90,13 @@
     <ItemGroup>
         <ProjectReference Include="..\engine\ProwlersAndParagons.Engine.csproj" />
         <ProjectReference Include="..\sheets\ProwlersAndParagons.Sheets.csproj" />
+
+        <!-- NpcDesigner, for the GM's own NPC page: the same designer the headless npc command
+             and design_npc wrap, run here exactly as CostCalculator and CharacterValidator
+             already are, client side, in this browser, never on a server. npc/ references
+             only engine/ and touches no filesystem, so this is the same WASM story those two
+             already have. -->
+        <ProjectReference Include="..\npc\ProwlersAndParagons.Npc.csproj" />
     </ItemGroup>
 
     <ItemGroup>

@@ -58,7 +58,8 @@ public sealed class RulesFileCoverageTests
         ("gear.json",           typeof(EquipmentDataModel)),
         ("gadgets.json",        typeof(GadgetRulesFile)),
         ("vehicles.json",       typeof(VehicleRulesFile)),
-        ("headquarters.json",   typeof(HeadquartersRulesFile))
+        ("headquarters.json",   typeof(HeadquartersRulesFile)),
+        ("npc_extras.json",     typeof(List<ExtraModel>))
     ];
 
     public static TheoryData<string, Type> FilesAndModels()

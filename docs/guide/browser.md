@@ -2173,3 +2173,43 @@ works and nobody can reach.
   requires each selector to be found on a page in its own hand-maintained list — so a new uppercase
   class on a page that list does not render fails, and the fix would be either adding the page or
   adding an exemption. Reusing a selector already found there costs neither.
+
+## Designing an NPC at `/campaign/npc`
+
+**A Foe, a hero, or one of Chapter 8's quick stat blocks, designed in this browser and kept the
+same way a player's own build is.** `DesignNpc.razor` sits under `Area.Campaign` — reached from a
+link on `Campaigns.razor` — and runs the same `NpcDesigner` the headless `npc` command and the MCP
+server's `design_npc` wrap, client-side, exactly as `CostCalculator`/`CharacterValidator` already
+are for every other page.
+
+- **Gated on sign-in alone, because there is no narrower role to gate on.** A campaign is run by
+  whoever made it — there is no account-level GM flag anywhere in this app, only a
+  per-campaign-membership `IsGm`. Signing in is already "where a signed-in visitor's own tools
+  live," the same ground `Campaigns.razor` itself stands on, and the page follows its exact
+  `_available: bool?` pattern (`AccountCampaignStore.IsAvailableAsync`) rather than inventing a
+  second one. A signed-out visitor can still design and read a result; only the "keep it" controls
+  are withheld.
+- **A page never injects the calculators it is built from by name.** `RulesRepository`,
+  `CostCalculator`, `CharacterValidator` and `DerivedStatsCalculator` are exactly the types
+  `WebPresentationTests.NoPageNamesATypeThisProjectDeclares` scans for, so this page injects
+  `CharacterSession` alone and reads them through it — `Session.Rules.Tiers`, and so on —
+  the same indirection every other page already uses. The one new surface,
+  `CharacterSession.NewNpcDesigner()`, exists only to keep the constructor call (which does name
+  `NpcDesigner`) in a `.cs` file rather than in markup.
+- **Two input modes, one designer.** A structured form (kind, name, tier or Extra or Threat,
+  seed, Powers/Talents as comma-separated text, Source, Appearance) or a JSON paste of the same
+  request `design_npc` and the headless command take. `NpcDesigner.IsStatBlockKind` decides which
+  of `Design`/`DesignStatBlock` runs; an `ArgumentException` from either (a bad Extra id, a missing
+  Threat) is caught into a shown message rather than crashing the render.
+- **Saved through the account's existing character store — nothing new was built to hold one.**
+  `ApiCharacterStore.SaveAsync(id, label, sheet, mode)` with an id from `SavedCharacters.NewId()`,
+  the same call and the same id scheme a player's own saved build uses. A Foe or a hero already
+  carries `IsVillain` from `NpcDesigner.Design`, so `SheetMode` follows it directly; an Extra or a
+  Super Mook has no `CharacterSheet` of its own (`NpcStatBlock` is a stat block, not a sheet), so a
+  minimal one is built on save — name, `IsVillain = true`, and nothing else the engine needs for a
+  kept record of what was rolled.
+- **No pixel-golden test.** The project's seven curated proof pages are a deliberately narrow set,
+  regenerated only by hand through CI's `workflow_dispatch`, not a default every new page owes. A
+  bUnit suite (`DesignNpcTests`) against a real `RenderContext` plus the usual source-scanning
+  guards (`WebPresentationTests`) is the coverage this page has instead — a judgement call, not an
+  oversight.

@@ -1,0 +1,468 @@
+@page "/campaign/npc"
+@using ProwlersAndParagonsAutomation.Npc
+@inject AccountCampaignStore Campaigns
+@inject ApiCharacterStore Characters
+@inject CharacterSession Session
+
+@* An NPC for the GM's own table: a Foe or a hero designed for the whole budget, or one of
+   Chapter 8's quick stat blocks, without the player's six-step wizard or a question asked of
+   anybody.
+
+   **Gated on sign-in alone, the same way the campaign list is.** There is no narrower
+   game-master role anywhere in this account: a campaign is run by whoever made it, and that is
+   already "where a signed-in user's own tools live" rather than a thing worth a flag of its
+   own. Put under the same address prefix as the campaigns this account runs, for the same
+   reason.
+
+   **Designed with the same NpcDesigner the headless command and the MCP tool wrap, run here
+   client-side.** Nothing here prices or validates a Foe or a hero: CostCalculator and
+   CharacterValidator decide every step exactly as they do for a player's own build, and this
+   page only shows what came back. An Extra or a Super Mook is never priced at all, because the
+   book does not price either one.
+
+   **Saved through the account's own character store, never a new one.** A designed NPC becomes
+   an ordinary saved character the moment it is kept — this page mints an id the same way the
+   character manager does and calls the same save, so a kept NPC shows up on the roster beside
+   everything else this account holds. *@
+
+<PageTitle>Design an NPC — Prowlers &amp; Paragons</PageTitle>
+
+<h1>Design an NPC</h1>
+
+@if (_available is false)
+{
+    <Panel Title="An account keeps an NPC">
+        <p>Keeping a design for later needs an account. <a href="signin">Sign in</a> to keep one.</p>
+        <p class="small muted">You can still design one below and read the result; only keeping it needs an account.</p>
+    </Panel>
+}
+else if (_available is null)
+{
+    <Panel Title="One moment">
+        <p>Looking…</p>
+    </Panel>
+}
+
+<Panel Title="The request">
+    <div class="inline">
+        <button type="button" class="btn small @(_asJson ? "quiet" : "")" @onclick="() => _asJson = false">Fill in a form</button>
+        <button type="button" class="btn small @(_asJson ? "" : "quiet")" @onclick="() => _asJson = true">Paste JSON instead</button>
+    </div>
+
+    @if (_asJson)
+    {
+        <Field Label="Request" For="npc-json">
+            <textarea id="npc-json" rows="8" @bind="_json" @bind:event="oninput"></textarea>
+            <p class="small muted">
+                The same object the headless npc command and design_npc take: at least a "kind"
+                (foe, hero, extra or mook).
+            </p>
+        </Field>
+    }
+    else
+    {
+        <Field Label="Kind" For="npc-kind">
+            <select id="npc-kind" value="@_kind" @onchange="e => _kind = e.Value?.ToString() ?? FoeKind">
+                <option value="@FoeKind">Foe (a villain sheet)</option>
+                <option value="@HeroKind">Hero</option>
+                <option value="@ExtraKindValue">One of Chapter 8's Extras</option>
+                <option value="@MookKindValue">An ad-hoc Super Mook</option>
+            </select>
+        </Field>
+
+        <Field Label="Name" For="npc-name">
+            <input id="npc-name" type="text" maxlength="80" @bind="_name" @bind:event="oninput" />
+        </Field>
+
+        @if (IsBudgeted)
+        {
+            <Field Label="Tier" For="npc-tier">
+                <select id="npc-tier" value="@_tierId" @onchange="e => _tierId = e.Value?.ToString() ?? StandardTierId">
+                    @foreach (var tier in Session.Rules.Tiers)
+                    {
+                        <option value="@tier.Id">@tier.Name</option>
+                    }
+                    <option value="@GodTierValue">God tier: past Iconic</option>
+                </select>
+            </Field>
+
+            <Field Label="Seed" For="npc-seed">
+                <input id="npc-seed" type="number" value="@_seed" @onchange="e => _seed = Number(e.Value?.ToString()) ?? _seed" />
+                <button type="button" class="btn small quiet" @onclick="Reroll">Reroll</button>
+                <p class="small muted">The same request and seed always design the same sheet.</p>
+            </Field>
+
+            <Field Label="Powers" For="npc-powers">
+                <input id="npc-powers" type="text" @bind="_powers" @bind:event="oninput" placeholder="blast, flight" />
+                <p class="small muted">By id or name, most important first, separated by commas.</p>
+            </Field>
+
+            <Field Label="Talents" For="npc-talents">
+                <input id="npc-talents" type="text" @bind="_talents" @bind:event="oninput" placeholder="medicine" />
+            </Field>
+
+            <Field Label="Source" For="npc-source">
+                <select id="npc-source" value="@(_sourceId ?? "")" @onchange="e => _sourceId = Blank(e.Value?.ToString())">
+                    <option value="">Innate</option>
+                    @foreach (var source in Session.Rules.Sources)
+                    {
+                        <option value="@source.Id">@source.Name</option>
+                    }
+                </select>
+            </Field>
+
+            <Field Label="Appearance" For="npc-appearance">
+                <textarea id="npc-appearance" rows="2" @bind="_appearance" @bind:event="oninput"></textarea>
+            </Field>
+        }
+        else if (IsExtra)
+        {
+            <Field Label="Which Extra" For="npc-extra">
+                <select id="npc-extra" value="@_extraId" @onchange="e => _extraId = e.Value?.ToString() ?? _extraId">
+                    @foreach (var extra in Session.Rules.Extras)
+                    {
+                        <option value="@extra.Id">@extra.Name</option>
+                    }
+                </select>
+                <p class="small muted">Chapter 8, pp.121-123.</p>
+            </Field>
+        }
+        else
+        {
+            <Field Label="Threat rank" For="npc-threat">
+                <input id="npc-threat" type="number" min="1" value="@_threat" @onchange="e => _threat = Number(e.Value?.ToString())" />
+                <p class="small muted">Ch.8 p.111. Every Ability at this rank, unless named below.</p>
+            </Field>
+
+            <Field Label="Specialty Powers" For="npc-specialty">
+                <input id="npc-specialty" type="text" @bind="_powers" @bind:event="oninput" placeholder="blast" />
+            </Field>
+
+            <Field Label="Specialty rank" For="npc-specialty-rank">
+                <input id="npc-specialty-rank" type="number" min="1" value="@_specialtyRank" @onchange="e => _specialtyRank = Number(e.Value?.ToString())" />
+                <p class="small muted">The Threat rank itself when left empty.</p>
+            </Field>
+
+            <Field Label="Weak Abilities" For="npc-weak">
+                <input id="npc-weak" type="text" @bind="_weakTraits" @bind:event="oninput" placeholder="intellect, willpower" />
+                <p class="small muted">Half the Threat rank, rounded up, rather than the whole of it.</p>
+            </Field>
+        }
+    }
+
+    <div class="inline">
+        <button type="button" class="btn primary" @onclick="DesignIt">Design it</button>
+    </div>
+
+    @if (_problem is { } problem)
+    {
+        <p class="small muted spaced" role="status">@problem</p>
+    }
+</Panel>
+
+@if (_design is not null)
+{
+    <Panel Title="@_design.Name">
+        <StatBlockRow>
+            <StatBlock Label="Edge" Value="@_design.Edge.ToString()" />
+            <StatBlock Label="Health" Value="@_design.Health.ToString()" />
+            @if (_design.Resolve is { } resolve)
+            {
+                <StatBlock Label="@ResolveLabel" Value="@resolve.ToString()" />
+            }
+            @if (_design.Budget is { } budget)
+            {
+                <StatBlock Label="Hero Points" Value="@_design.Spent.ToString()" Sub="@($"of {budget}")" />
+            }
+        </StatBlockRow>
+
+        @if (_design.GodTier)
+        {
+            <p class="small muted">Designed past Iconic. The overspend above its stated budget is expected.</p>
+        }
+
+        @if (_design.Dropped.Count > 0)
+        {
+            <p class="others-head">Dropped</p>
+            <ul>
+                @foreach (var line in _design.Dropped)
+                {
+                    <li class="small">@line</li>
+                }
+            </ul>
+        }
+
+        <RowFinding Issues="@_design.Issues" />
+
+        @if (_design.Gear.Count > 0)
+        {
+            <p class="others-head">Gear</p>
+            <p class="small">@string.Join(", ", _design.Gear)</p>
+        }
+
+        @if (!string.IsNullOrEmpty(_design.Flaws))
+        {
+            <p class="others-head">Flaws</p>
+            <p class="small">@_design.Flaws</p>
+        }
+
+        @if (_design.Specialties.Count > 0)
+        {
+            <p class="others-head">Specialties</p>
+            <ul>
+                @foreach (var (name, rank) in _design.Specialties)
+                {
+                    <li class="small">@name: @rank</li>
+                }
+            </ul>
+        }
+
+        @if (_design.Abilities is { } abilities)
+        {
+            <p class="others-head">Abilities</p>
+            <p class="small">@abilities</p>
+        }
+
+        @if (!string.IsNullOrEmpty(_design.MinionNote))
+        {
+            <p class="small muted">@_design.MinionNote</p>
+        }
+
+        @if (_available is true)
+        {
+            <p class="others-head">Keep it</p>
+            <Field Label="Put it in a campaign" For="npc-campaign">
+                <select id="npc-campaign" value="@(_saveCampaignId ?? "")" @onchange="e => _saveCampaignId = Blank(e.Value?.ToString())">
+                    <option value="">No campaign yet</option>
+                    @foreach (var campaign in _campaigns)
+                    {
+                        <option value="@campaign.Id">@campaign.Label</option>
+                    }
+                </select>
+            </Field>
+            <div class="inline">
+                <button type="button" class="btn primary" @onclick="SaveIt">Save to my characters</button>
+            </div>
+            @if (_saved is { } saved)
+            {
+                <p class="small muted spaced" role="status">@saved</p>
+            }
+        }
+    </Panel>
+}
+
+@code {
+    private const string FoeKind = "foe";
+    private const string HeroKind = "hero";
+    private const string ExtraKindValue = "extra";
+    private const string MookKindValue = "mook";
+    private const string GodTierValue = "god";
+    private const string StandardTierId = "standard";
+
+    private bool? _available;
+    private IReadOnlyList<SavedCampaignSummary> _campaigns = [];
+
+    private bool _asJson;
+    private string _json = "";
+
+    private string _kind = FoeKind;
+    private string _name = "";
+    private string _tierId = StandardTierId;
+    private int _seed = 1;
+    private string _powers = "";
+    private string _talents = "";
+    private string? _sourceId;
+    private string _appearance = "";
+    private string _extraId = "civilian";
+    private int? _threat = 6;
+    private int? _specialtyRank;
+    private string _weakTraits = "";
+
+    private string? _problem;
+    private string? _saveCampaignId;
+    private string? _saved;
+
+    /// <summary>The shown result, flattened out of either engine answer so the markup above
+    /// never has to tell an <c>NpcDesign</c> from an <c>NpcStatBlock</c>.</summary>
+    private sealed record Shown(
+        string Name, int Edge, int Health, int? Resolve, int? Budget, int Spent, bool GodTier,
+        IReadOnlyList<string> Dropped, IReadOnlyList<ValidationIssue> Issues,
+        IReadOnlyList<string> Gear, string? Flaws, IReadOnlyDictionary<string, int> Specialties,
+        string? Abilities, string? MinionNote, CharacterSheet? Sheet, bool IsVillain);
+
+    private Shown? _design;
+
+    private bool IsBudgeted => string.Equals(_kind, FoeKind, StringComparison.OrdinalIgnoreCase)
+        || string.Equals(_kind, HeroKind, StringComparison.OrdinalIgnoreCase);
+
+    private bool IsExtra => string.Equals(_kind, ExtraKindValue, StringComparison.OrdinalIgnoreCase);
+
+    private string ResolveLabel => _design?.IsVillain == true ? "Adversity" : "Resolve";
+
+    protected override async Task OnInitializedAsync()
+    {
+        _available = await Campaigns.IsAvailableAsync();
+        if (_available is true) _campaigns = await Campaigns.ListAsync();
+    }
+
+    private static int? Number(string? text) => int.TryParse(text, out var n) ? n : null;
+
+    private static string? Blank(string? text) => string.IsNullOrEmpty(text) ? null : text;
+
+    private static readonly System.Text.Json.JsonSerializerOptions RequestOptions = new()
+    {
+        PropertyNameCaseInsensitive = true,
+        UnmappedMemberHandling = global::System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow
+    };
+
+    private static IReadOnlyList<string> Split(string text) =>
+        [.. text.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)];
+
+    private void Reroll()
+    {
+        _seed++;
+        DesignIt();
+    }
+
+    private void DesignIt()
+    {
+        _problem = null;
+        _design = null;
+        _saved = null;
+
+        NpcRequest request;
+        try
+        {
+            request = _asJson ? ReadJson() : FromForm();
+        }
+        catch (Exception e) when (e is System.Text.Json.JsonException or InvalidOperationException)
+        {
+            _problem = $"That is not a request design_npc takes: {e.Message}";
+            return;
+        }
+
+        try
+        {
+            var designer = Session.NewNpcDesigner();
+
+            _design = NpcDesigner.IsStatBlockKind(request.Kind)
+                ? FromStatBlock(designer.DesignStatBlock(request))
+                : FromBudgeted(designer.Design(request));
+        }
+        catch (ArgumentException e)
+        {
+            _problem = e.Message;
+        }
+    }
+
+    private NpcRequest ReadJson() =>
+        System.Text.Json.JsonSerializer.Deserialize<NpcRequest>(_json, RequestOptions)
+        ?? throw new InvalidOperationException("That holds no request.");
+
+    private NpcRequest FromForm() => new()
+    {
+        Name = _name,
+        Kind = _kind,
+        Tier = _tierId,
+        Seed = _seed,
+        Powers = Split(_powers),
+        Talents = Split(_talents),
+        Source = _sourceId,
+        Appearance = string.IsNullOrWhiteSpace(_appearance) ? null : _appearance,
+        Extra = _extraId,
+        Threat = _threat,
+        WeakTraits = Split(_weakTraits),
+        SpecialtyRank = _specialtyRank
+    };
+
+    private Shown FromBudgeted(NpcDesign design)
+    {
+        var sheet = design.Sheet;
+
+        return new Shown(
+            string.IsNullOrWhiteSpace(sheet.Name) ? "Unnamed" : sheet.Name,
+            Ask(() => Session.Derived.CalculateEdge(sheet)) ?? 0,
+            Ask(() => Session.Derived.CalculateHealth(sheet)) ?? 0,
+            Ask(() => Session.Derived.CalculateResolve(sheet)),
+            design.Budget,
+            design.Spent,
+            design.IsGodTier,
+            design.Dropped,
+            design.Validation.Issues,
+            [],
+            null,
+            new Dictionary<string, int>(),
+            null,
+            null,
+            sheet,
+            sheet.IsVillain);
+    }
+
+    private Shown FromStatBlock(NpcStatBlock block) => new(
+        block.Name,
+        block.Edge,
+        block.Health,
+        null,
+        null,
+        0,
+        false,
+        block.Dropped,
+        [],
+        block.Gear,
+        block.Flaws,
+        block.Specialties,
+        Abilities(block),
+        MinionNote(block),
+        null,
+        true);
+
+    private static string Abilities(NpcStatBlock block) =>
+        $"Agility {block.Abilities.Agility}d, Perception {block.Abilities.Perception}d, "
+        + $"Intellect {block.Abilities.Intellect}d, Toughness {block.Abilities.Toughness}d, "
+        + $"Might {block.Abilities.Might}d, Willpower {block.Abilities.Willpower}d";
+
+    private static string? MinionNote(NpcStatBlock block) =>
+        block.MinionThreatNote is { } note
+            ? $"As a Minion: Threat {block.MinionThreat}d ({note})."
+            : $"As a Minion: Threat {block.MinionThreat}d.";
+
+    /// <summary>A figure the engine can answer, or null where it cannot — never a made-up zero.</summary>
+    private static int? Ask(Func<int> f)
+    {
+        try { return f(); }
+        catch (Exception e) when (e is InvalidOperationException or KeyNotFoundException or ArgumentException) { return null; }
+    }
+
+    private async Task SaveIt()
+    {
+        if (_design is null) return;
+
+        CharacterSheet sheet;
+        SheetMode mode;
+
+        if (_design.Sheet is { } built)
+        {
+            sheet = built;
+            mode = built.IsVillain ? SheetMode.Villain : SheetMode.Hero;
+        }
+        else
+        {
+            sheet = new CharacterSheet { Name = _design.Name, IsVillain = true };
+            mode = SheetMode.Villain;
+        }
+
+        sheet.CampaignId = _saveCampaignId;
+
+        var id = SavedCharacters.NewId();
+        var label = string.IsNullOrWhiteSpace(sheet.Name) ? "Unnamed character" : sheet.Name;
+        var outcome = await Characters.SaveAsync(id, label, sheet, mode);
+
+        _saved = outcome switch
+        {
+            SaveOutcome.Saved => "Kept, under your own characters.",
+            SaveOutcome.AccountIsFull => "Your account is at its cap, so this was not kept.",
+            SaveOutcome.GivenAway => "That could not be kept here.",
+            _ => "Nothing was reached just now. Try again in a moment.",
+        };
+    }
+}

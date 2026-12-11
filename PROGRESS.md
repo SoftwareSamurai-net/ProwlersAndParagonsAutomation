@@ -87,7 +87,7 @@ as in scope. **Nothing here is a defect.**
 - [ ] **[46](#46-the-rest-of-the-perk-audit)** — Great Wealth's and Fourth Wall's limits said under the Resolve counter, and the Perks the GM weighs said beside the gear in the browser and the terminal: built 2026-10-29, awaiting the orchestrator's verification. **Pet/Sidekick slice one built 2026-10-29** — the engine judges an owner and companion as a pair, through `build --from` and `check_companions` — awaiting the orchestrator's verification. **Slice two, the browser, built 2026-10-29**, with the owner's ask that a sheet say when its Resolve is conditional — awaiting the orchestrator's verification. What it leaves is in the entry
 - [ ] **[44](#44-a-gms-own-characters-go-straight-into-the-gms-own-game)** — a GM's own character in their own game goes in when sent: no approval, no Hero to hunt, no handover, either kind. Built 2026-10-28; awaiting the orchestrator's verification
 - [ ] **[47](#47-more-than-one-action-in-a-turn)** — p.73's multiple actions in the play engine: declared up front, −2d per extra action on each, never the same target twice in a page. Recorded 2026-11-29, not started; the first step is to confirm that the engine already allows a second unpenalised attack
-- [x] **[48](#48-an-npc-designed-to-the-whole-budget)** — `npc/` and `dotnet run -- npc --from request.json`: a Foe's or a hero's whole sheet from a small, setting-free request (Foe or hero, a tier or `god`, a seed, the Powers and Talents to lean on), every point of the tier spent, every step priced and judged by the engine. Built 2026-12-10 for the Blood and Justice vault's census NPCs. Verified: the budget check and the Ability steps each went red under mutation
+- [x] **[48](#48-an-npc-designed-to-the-whole-budget)** — `npc/` and `dotnet run -- npc --from request.json`: a Foe's or a hero's whole sheet from a small, setting-free request (Foe or hero, a tier or `god`, a seed, the Powers and Talents to lean on), every point of the tier spent, every step priced and judged by the engine; now also the MCP server's ninth tool `design_npc`, a `/campaign/npc` page in `web/`, and `data/rules/npc_extras.json` with Chapter 8's six Extras and the Super Mook rule as a stat-block kind (`extra`/`mook`) alongside the budgeted one. Built 2026-12-10 for the Blood and Justice vault's census NPCs; the MCP tool, web page and Extras followed the same day. Verified: the budget check and the Ability steps each went red under mutation, and so did a civilian's printed Edge, an unmapped Extras field, the MCP tool's own coverage entry, the Super Mook's rounding direction, a request field this repository does not name, the web page's weak-Ability wiring, and its save call
 - [x] **The approval diff reads part by part, and says when it was sent**, on the owner's report of 2026-09-30: a Power's row printed its whole line twice around an arrow, and a request carried no date. `DiffRow.Parts` marks each part of a row as kept, gone, new or changed and `DiffRows` draws it so on every screen that draws a diff; the roster row and the diff carry the sent and approved times the server was already sending. Verified: pairing switched off, the whole line drawn again, and the dates hidden each went red under mutation
 - [x] **[1](#1-close-the-last-three-heroes)** — **closed by the owner's ruling of 2026-09-23**: the three Heroes still 1 HP out (Scáthach +1, Shadow +1, Vigilant −1) are dropped as a target. The rules here are adapted, so the smallest distance to fitting is taken as correct and no further investigation is owed. Shadow's and Vigilant's custom gear features stay untranscribed, because adding them would move both further out. The residual guard stays at 1
 - [x] **[10](#10-driving-the-assembled-app--stage-one-is-built-stage-two-is-only-a-decision-about-effort) stage two** — the signed-in half of the driver, and `kill_tree` proved directly. Verified by the orchestrator 2026-09-05: nine checks green, nine twins red on the kind each declares, both drivers, no process left behind. **CI run 33949251306 then proved the Linux leak for real** — the port holder survived outside the tree — and the cause is recorded in the entry; the fix's Linux verdict was given by run 33960793977: all seven kill-tree checks green on `ubuntu-latest`, the real wrangler tree included, and no "still listening" warning anywhere in the job
@@ -2969,13 +2969,42 @@ no filesystem, and knows nothing of the census or the campaign: `NpcRequest` is 
   engine still reports `HP_BUDGET_EXCEEDED`. The command's report says `god_tier: true` and exits 0
   when that is the only error. Whether a tier past Iconic should exist in `data/rules` is the
   owner's call and is not made here.
-- **Not built:** an MCP tool and a page in `web/` for it (the request can be pasted into the command
-  meanwhile), and Chapter 8's Extras as `data/rules/npc/extras.json` — the vault keeps its own copy
-  of those numbers for now.
+- **Chapter 8's six Extras and the Super Mook rule, as a stat block rather than a costed build.**
+  `data/rules/npc_extras.json` (flat, not nested — `RulesRepository`'s glob is non-recursive) holds
+  Civilian, Cop, Detective, Commando, Crime Lord and Mook (pp.121-123) with their printed Edge,
+  Health, gear, Flaws and specialties; `NpcDesigner.DesignStatBlock` answers either one by id, or an
+  ad-hoc Super Mook (p.111) from a Threat rank, a named specialty Power at that rank, and named
+  weak Abilities at half the Threat rank, rounded up. Neither path is priced or validated — the book
+  prints these outright, so `CostCalculator`/`CharacterValidator` never see them. **One deliberate
+  divergence from the book:** p.111's own worked example splits the difference by eye (9, for a
+  Threat of 6); this instead runs the engine's ordinary Edge formula over the Threat-derived
+  Abilities (12). Health matches either way, since it is just the flat Threat rank. Checked figure
+  by figure against `data/rulebook/`'s Chapter 8 extraction rather than trusted from the vault's own
+  draft copy; the only difference found was a dropped flavour word on Civilian's gear line, no
+  number.
+- **The ninth MCP tool, `design_npc`,** on the existing character server (`mcp/CharacterTools.cs`),
+  taking the same request and answering what `dotnet run -- npc` reports — minus `exit_code`, which
+  no MCP tool carries. Its report duplicates the command's own reporting code rather than sharing it,
+  since `mcp/` cannot reference `cli/`; see `Judgement`'s doc comment for the same call made once
+  already.
+- **A GM's own page, `/campaign/npc` in `web/`,** designing with the same `NpcDesigner` the command
+  and `design_npc` wrap, run client-side exactly as `CostCalculator`/`CharacterValidator` already
+  are. Gated on sign-in alone — there is no GM role anywhere in this account, only a
+  per-campaign-membership flag, and signing in is where a signed-in visitor's own tools already
+  live (`Campaigns.razor`'s own gate). A kept design is saved through the account's existing
+  character store (`ApiCharacterStore.SaveAsync`), the same path a player's own build uses; nothing
+  new was added to hold it. No pixel-golden test — the project's seven curated proof pages are a
+  narrower set than "every page," and a bUnit suite plus the usual source-scanning guards covers
+  what a golden would add here.
 - Tests: `NpcDesignerTests` (every tier legal and fully spent, god tier carrying only the overspend,
-  a rounded sheet rather than one spike, the same seed giving the same sheet, the command's report).
-  Breaking the budget check sent the god-tier test red; stopping the Ability steps sent the
-  rounded-sheet test red.
+  a rounded sheet rather than one spike, the same seed giving the same sheet, the command's report,
+  and now every Extra's printed stat block and the Super Mook's weak-trait rounding); `ExtrasDataTests`
+  (every figure pinned against the rulebook extraction); `DesignNpcTests` (the page rendered, not
+  read as source, through a real `RenderContext`). Breaking the budget check sent the god-tier test
+  red; stopping the Ability steps sent the rounded-sheet test red; a civilian's Edge moved by one
+  sent three Extras tests red; `Math.Ceiling` swapped for `Math.Floor` in the Super Mook's weak-trait
+  halving sent its own test red on both sides of the engine and the page; dropping the page's
+  `WeakTraits` wiring, and short-circuiting its save call, each sent their own new test red.
 
 ## Completed work
 

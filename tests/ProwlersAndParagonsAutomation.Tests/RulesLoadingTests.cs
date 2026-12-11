@@ -136,9 +136,10 @@ public sealed class RulesLoadingTests
             _ = _f.Rules.GearFeatures; _ = _f.Rules.Sources; _ = _f.Rules.CreationRules;
             _ = _f.Rules.Equipment;
             _ = _f.Rules.Gadgets; _ = _f.Rules.Vehicles; _ = _f.Rules.Headquarters;
+            _ = _f.Rules.Extras;
         });
 
         Assert.Null(exception);
-        Assert.Equal(15, RulesRepository.DataFileNames.Count);
+        Assert.Equal(16, RulesRepository.DataFileNames.Count);
     }
 }

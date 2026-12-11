@@ -140,6 +140,7 @@ public sealed class RulesSourceTests
         Assert.NotEmpty(rules.Gadgets.Entries);
         Assert.NotEmpty(rules.Vehicles.Entries);
         Assert.NotEmpty(rules.Headquarters.Entries);
+        Assert.NotEmpty(rules.Extras);
     }
 
     // ── Failure is loud ──────────────────────────────────────────────────────
