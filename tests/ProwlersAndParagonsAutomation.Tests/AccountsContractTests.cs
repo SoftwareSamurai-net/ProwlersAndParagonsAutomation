@@ -1082,10 +1082,10 @@ public sealed class AccountsContractTests
             .OrderBy(n => n, StringComparer.Ordinal)
             .ToArray();
 
-        Assert.True(reads.Length == 2,
+        Assert.True(reads.Length == 3,
             "the client binds " + reads.Length + " fields on an identity: " + string.Join(", ", reads));
 
-        Assert.True(sends.Length == 2,
+        Assert.True(sends.Length == 3,
             "the server sends " + sends.Length + " fields on an identity: " + string.Join(", ", sends));
 
         Assert.Equal(reads, sends);

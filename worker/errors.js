@@ -145,7 +145,7 @@ export function taggedMail(send) {
 /** Every address the router answers, as a pattern. */
 const KNOWN_ROUTES = Object.freeze([
     '/api/auth/request', '/api/auth/verify', '/api/auth/signout', '/api/me',
-    '/api/me/display-name',
+    '/api/me/display-name', '/api/me/is-gm',
     '/api/characters', '/api/campaigns',
     // The two membership lists are exact addresses and each is filed under its own name: a GM's
     // inbox failing and a player's standings failing are different faults with different causes,

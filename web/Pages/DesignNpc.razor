@@ -3,16 +3,21 @@
 @inject AccountCampaignStore Campaigns
 @inject ApiCharacterStore Characters
 @inject CharacterSession Session
+@inject Accounts Accounts
 
 @* An NPC for the GM's own table: a Foe or a hero designed for the whole budget, or one of
    Chapter 8's quick stat blocks, without the player's six-step wizard or a question asked of
    anybody.
 
-   **Gated on sign-in alone, the same way the campaign list is.** There is no narrower
-   game-master role anywhere in this account: a campaign is run by whoever made it, and that is
-   already "where a signed-in user's own tools live" rather than a thing worth a flag of its
-   own. Put under the same address prefix as the campaigns this account runs, for the same
-   reason.
+   **Designing and reading a result is still gated on nothing at all — that allowance predates
+   this page's own game-master role and is kept on purpose.** It is a sandboxed calculation, the
+   same CostCalculator and CharacterValidator run for a player's own build, and trying it costs
+   the server nothing to answer; narrowing it to GMs would take away a reason a visitor might tick
+   "I am a GM" in the first place, which is to say it would make the flag a lock rather than a
+   seam. What changed is who <b>keeps</b> one: see the note beside "Keep it" below. The nav link
+   to this page in <c>Campaigns.razor</c> is itself gated on <c>Identity.IsGm</c>, so a player who
+   has never ticked the box simply has no obvious way here, without the page needing to refuse
+   a visitor who arrives anyway — see `docs/guide/browser.md`.
 
    **Designed with the same NpcDesigner the headless command and the MCP tool wrap, run here
    client-side.** Nothing here prices or validates a Foe or a hero: CostCalculator and
@@ -228,7 +233,13 @@ else if (_available is null)
             <p class="small muted">@_design.MinionNote</p>
         }
 
-        @if (_available is true)
+        @* **Keeping one needs the GM flag now, not only an account.** A kept NPC is filed beside
+           a campaign this account runs; an account signed in but not a GM runs none that this
+           page would offer in the dropdown below, and "keep it anyway, into no campaign" is the
+           one case that flag would otherwise leave open with nothing to check it against. The
+           design and read above this stays open to everyone, by the note at the top of this
+           file. *@
+        @if (_available is true && _isGm)
         {
             <p class="others-head">Keep it</p>
             <Field Label="Put it in a campaign" For="npc-campaign">
@@ -248,6 +259,10 @@ else if (_available is null)
                 <p class="small muted spaced" role="status">@saved</p>
             }
         }
+        else if (_available is true)
+        {
+            <p class="small muted">Tick "I am a GM" on <a href="signin">your account</a> to keep this one.</p>
+        }
     </Panel>
 }
 
@@ -260,6 +275,7 @@ else if (_available is null)
     private const string StandardTierId = "standard";
 
     private bool? _available;
+    private bool _isGm;
     private IReadOnlyList<SavedCampaignSummary> _campaigns = [];
 
     private bool _asJson;
@@ -302,7 +318,12 @@ else if (_available is null)
     protected override async Task OnInitializedAsync()
     {
         _available = await Campaigns.IsAvailableAsync();
-        if (_available is true) _campaigns = await Campaigns.ListAsync();
+
+        if (_available is true)
+        {
+            _isGm = (await Accounts.CurrentAsync()).IsGm;
+            if (_isGm) _campaigns = await Campaigns.ListAsync();
+        }
     }
 
     private static int? Number(string? text) => int.TryParse(text, out var n) ? n : null;

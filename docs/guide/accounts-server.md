@@ -523,7 +523,43 @@ is how it stops being that. It needed no migration — the column has existed si
 - **Blank resets to the email's local part rather than being refused.** Storing an empty string
   would leave the banner naming nobody while `Identity.IsSignedIn` still read true, since that only
   checks the name is not null. A cleared name should look exactly like one nobody has set.
-- `Identity` still carries a key and a name and **nothing else**. There is a test.
+- `Identity` still carries a key and a name and **nothing else** — except one more field, added
+  below, that was let in for a reason the next section explains it is not an exception to.
+
+
+## "I am a GM" is a preference, not a role — `Identity` carries it for that reason
+
+`PUT /api/me/is-gm` ticks or unticks `is_gm`, added by `0013_gm_flag.sql`
+(`ALTER TABLE users ADD COLUMN is_gm INTEGER NOT NULL DEFAULT 0`, so no table rebuild). The whole
+shape is `display_name`'s, one section up, with the same scoping, the same lack of a uniqueness
+check (there is nothing to be unique about), and the same couple of lines in `identityOf`:
+
+- **A visibility seam in the browser, and the server never reads it to decide anything.** Every
+  route this project has ever gated — a campaign's own scoping, `invitations.isAdministrator`, the
+  compare-and-swap on an approval — is unchanged by this column; nothing new calls
+  `db.setIsGm`'s own result to decide whether a *different* request may proceed. It decides one
+  thing only: whether `web/Pages/Campaigns.razor`, `DesignNpc.razor` and `CampaignApproval.razor`
+  draw their GM-side panels for this browser. See `docs/guide/browser.md`.
+- **Anybody may tick it for their own account**, the same as anybody may rename themselves. There
+  is no narrower "am I actually running a game" check behind the route, on purpose: the flag is the
+  account's own statement about which tools it wants to see, not a claim this server is in a
+  position to verify or a reason to reject.
+- **Why this does not reopen the question the previous section closed.** `Identity` gaining a field
+  looks like exactly the role the error-log section below was written to avoid inventing — the
+  distinction is what the field is *for*. `isAdministrator` answers an authorisation question on
+  every request that needs one, server-side, and never travels to the browser. `IsGm` answers no
+  authorisation question anywhere; it travels to the browser **because** showing or hiding a panel
+  is the only thing it was ever for. A role the server checks does not belong in `Identity`; a
+  preference the browser reads to decide its own rendering does not belong anywhere else.
+- **The backfill, and why it is not optional.** The migration's own second statement —
+  `UPDATE users SET is_gm = 1 WHERE id IN (SELECT DISTINCT user_id FROM campaigns)` — ticks the box
+  for every account that already owned a campaign, at the moment the column is added. Nobody could
+  have unticked a box that did not exist yet, so the backfilled set and "owns a campaign" are
+  provably the same set at that instant; the alternative (compute "runs a campaign" at read time
+  instead of storing a tick) was rejected because it makes the read path a join for every request
+  that needs it, for a question the account can just as well answer once and have remembered. A GM
+  from before this flag existed is never asked to find a setting before they can see their own
+  game again.
 
 
 ## The error log is visible to an administrator, and that reverses a recorded decision
@@ -539,7 +575,9 @@ the client could ask, and inventing a role to answer it was a much larger change
 The invitation work made it a question the *server* answers on every single request. So this adds no
 role to `Identity`, no claim in the browser, and no new concept — it is the same gate the invitation
 list already uses, asked once more. The migration comment records the reversal rather than being
-left to contradict the code.
+left to contradict the code. **`IsGm`, added later, is not the role this paragraph declined to add**
+either — see the section above it for why a preference the browser renders from is a different
+thing from a role the server checks.
 
 **The live database is `prowlers-and-paragons`.** That comment named `prowlers-accounts`, which does
 not exist, so the worked example in it failed for anybody who followed it.

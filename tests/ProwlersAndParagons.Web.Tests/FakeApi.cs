@@ -29,6 +29,24 @@ public sealed class FakeApi : HttpMessageHandler
     public (string Key, string DisplayName)? SignedIn { get; set; }
 
     /// <summary>
+    /// Whether the signed-in account has ticked "I am a GM" — see <c>Identity.IsGm</c>.
+    ///
+    /// <para><b>A parallel flag rather than a third element on <see cref="SignedIn"/>, on
+    /// purpose.</b> Widening that tuple would be a breaking change to every test in this project
+    /// that sets it, for a field most of them have no opinion about — the same reason
+    /// <see cref="ManagesInvitations"/> is its own property rather than a third element there.</para>
+    ///
+    /// <para><b>True by default — unlike <see cref="ManagesInvitations"/>, and deliberately
+    /// so.</b> The real server's own default for a fresh account is off; this fixture's is on,
+    /// because campaign tooling this flag now gates is what most of this project's several
+    /// hundred campaign tests are <em>about</em>, not an admin corner a handful of tests opt
+    /// into. A test about the flag itself — or about what a non-GM account sees — sets this
+    /// false explicitly; everything else keeps working exactly as it did before the flag
+    /// existed.</para>
+    /// </summary>
+    public bool SignedInIsGm { get; set; } = true;
+
+    /// <summary>
     /// Every account's stored character, keyed by account, exactly as the browser sent it.
     ///
     /// <para><b>Keyed, because one shared slot was a second lie of the same kind the verify route
@@ -221,6 +239,10 @@ public sealed class FakeApi : HttpMessageHandler
     /// that is not a usable string.</summary>
     public bool RefuseDisplayNameChanges { get; set; }
 
+    /// <summary>Set to have a change to the "I am a GM" flag refused, the way the real server
+    /// refuses a value that is not a boolean.</summary>
+    public bool RefuseIsGmChanges { get; set; }
+
     /// <summary>Set false to have a newly-added address fail to be mailed. True by default.</summary>
     public bool InvitationMailSucceeds { get; set; } = true;
 
@@ -301,6 +323,7 @@ public sealed class FakeApi : HttpMessageHandler
         {
             "/api/me" => Identity(),
             "/api/me/display-name" => SetDisplayName(request),
+            "/api/me/is-gm" => SetIsGm(request),
 
             "/api/auth/request" => LinkRequestReference is null
                 ? Status(LinkRequestAnswer)
@@ -354,7 +377,7 @@ public sealed class FakeApi : HttpMessageHandler
     /// <summary>Whoever <see cref="SignedIn"/> says, or 401. One answer, so two routes agree.</summary>
     private Task<HttpResponseMessage> Identity() =>
         SignedIn is { } who
-            ? Json($$"""{"key":"{{who.Key}}","displayName":"{{who.DisplayName}}"}""")
+            ? Json($$"""{"key":"{{who.Key}}","displayName":"{{who.DisplayName}}","isGm":{{Lower(SignedInIsGm)}}}""")
             : Status(HttpStatusCode.Unauthorized);
 
     /// <summary>
@@ -382,6 +405,32 @@ public sealed class FakeApi : HttpMessageHandler
         // The same identity `/api/me` gives, not a hand-built one — see the note on
         // `/api/auth/verify` above; the same lesson applies here.
         SignedIn = (who.Key, named.GetString() ?? who.DisplayName);
+
+        return Identity();
+    }
+
+    /// <summary>
+    /// Change the signed-in account's own "I am a GM" preference, or 401.
+    ///
+    /// <para>Same bar as <see cref="SetDisplayName"/>: the real validation — boolean or refused —
+    /// is tested against the real server in <c>tests/worker</c>; this only has to give the
+    /// client something to react to.</para>
+    /// </summary>
+    private Task<HttpResponseMessage> SetIsGm(HttpRequestMessage request)
+    {
+        if (SignedIn is null) return Status(HttpStatusCode.Unauthorized);
+        if (RefuseIsGmChanges) return Status(HttpStatusCode.BadRequest);
+
+        var body = request.Content!.ReadAsStringAsync().GetAwaiter().GetResult();
+        using var sent = JsonDocument.Parse(body);
+
+        if (!sent.RootElement.TryGetProperty("isGm", out var wanted)
+            || (wanted.ValueKind != JsonValueKind.True && wanted.ValueKind != JsonValueKind.False))
+        {
+            return Status(HttpStatusCode.BadRequest);
+        }
+
+        SignedInIsGm = wanted.GetBoolean();
 
         return Identity();
     }

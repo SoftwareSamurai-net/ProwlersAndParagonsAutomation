@@ -154,4 +154,90 @@ public sealed class SignInPageTests
         Assert.Equal("player", ctx.Api.SignedIn?.DisplayName);
         Assert.Contains("could not be saved", page.Markup, StringComparison.OrdinalIgnoreCase);
     }
+
+    /// <summary>
+    /// The "I am a GM" box starts unticked for a fresh account — the server's own default.
+    /// </summary>
+    [Fact]
+    public void TheGmBoxStartsUntickedByDefault()
+    {
+        using var ctx = new RenderContext();
+        ctx.Api.SignedIn = ("acct-7", "player");
+
+        // The fixture's own default is true — see the note on FakeApi.SignedInIsGm — because
+        // most of this project's tests want GM tooling visible without an opinion on this flag.
+        // This test is about the flag itself, so it states the real server's actual default for
+        // a fresh account explicitly rather than inheriting the fixture's convenience default.
+        ctx.Api.SignedInIsGm = false;
+
+        var page = ctx.Render<SignIn>();
+
+        Assert.False(page.Find("#is-gm").HasAttribute("checked"));
+    }
+
+    /// <summary>
+    /// The box reflects an account that already has the flag on — the shape a backfilled GM's
+    /// account is in the moment this page first renders for them.
+    /// </summary>
+    [Fact]
+    public void TheGmBoxStartsTickedForAnAccountThatAlreadyHasTheFlagOn()
+    {
+        using var ctx = new RenderContext();
+        ctx.Api.SignedIn = ("acct-7", "player");
+        ctx.Api.SignedInIsGm = true;
+
+        var page = ctx.Render<SignIn>();
+
+        Assert.True(page.Find("#is-gm").HasAttribute("checked"));
+    }
+
+    /// <summary>Ticking the box saves it, and the box's own state follows what was saved rather
+    /// than what was clicked — the same discipline the name box is held to.</summary>
+    [Fact]
+    public void TickingTheGmBoxSavesIt()
+    {
+        using var ctx = new RenderContext();
+        ctx.Api.SignedIn = ("acct-7", "player");
+        ctx.Api.SignedInIsGm = false;
+
+        var page = ctx.Render<SignIn>();
+        page.Find("#is-gm").Change(true);
+
+        Assert.True(ctx.Api.SignedInIsGm);
+        Assert.True(page.Find("#is-gm").HasAttribute("checked"));
+    }
+
+    /// <summary>Unticking it saves that too, not only the one-way trip to on.</summary>
+    [Fact]
+    public void UntickingTheGmBoxSavesIt()
+    {
+        using var ctx = new RenderContext();
+        ctx.Api.SignedIn = ("acct-7", "player");
+        ctx.Api.SignedInIsGm = true;
+
+        var page = ctx.Render<SignIn>();
+        page.Find("#is-gm").Change(false);
+
+        Assert.False(ctx.Api.SignedInIsGm);
+        Assert.False(page.Find("#is-gm").HasAttribute("checked"));
+    }
+
+    /// <summary>
+    /// A refusal says so and leaves the flag as it was — the same shape
+    /// <see cref="ANameTheServerRefusesLeavesTheOldOneAndSaysSo"/> holds the name box to.
+    /// </summary>
+    [Fact]
+    public void AGmFlagChangeTheServerRefusesLeavesItAsItWasAndSaysSo()
+    {
+        using var ctx = new RenderContext();
+        ctx.Api.SignedIn = ("acct-7", "player");
+        ctx.Api.SignedInIsGm = false;
+        ctx.Api.RefuseIsGmChanges = true;
+
+        var page = ctx.Render<SignIn>();
+        page.Find("#is-gm").Change(true);
+
+        Assert.False(ctx.Api.SignedInIsGm);
+        Assert.Contains("could not be saved", page.Markup, StringComparison.OrdinalIgnoreCase);
+    }
 }

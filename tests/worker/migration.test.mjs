@@ -620,3 +620,93 @@ test('a membership survives 0012 whole, keyed to nobody', () => {
     assert.equal(row.pending_kind, 'villain');
     assert.equal(row.nemesis_of, null, 'nothing is backfilled — no Hero was ever named');
 });
+
+// ── 0013, the "I am a GM" flag and its one-time backfill ────────────────────────────────────
+
+/** Every migration up to and including 0012 — the shape before the GM flag. */
+function pre0013Db() {
+    const db = new DatabaseSync(':memory:');
+    for (const migration of MIGRATIONS.slice(0, 12)) db.exec(readFileSync(migration, 'utf8'));
+
+    return db;
+}
+
+function apply0013(db) {
+    db.exec(readFileSync(MIGRATIONS[12], 'utf8'));
+}
+
+test('an account with no campaign gets the flag off, not null', () => {
+    const db = pre0013Db();
+    user(db, 'u_player', 'player@example.test');
+
+    apply0013(db);
+
+    assert.equal(
+        db.prepare('SELECT is_gm FROM users WHERE id = ?').all('u_player')[0].is_gm, 0);
+});
+
+test('an account that already owns a campaign is backfilled on, so it is not stranded', () => {
+    // **This is the don't-strand decision, made as a one-time backfill rather than computed at
+    // read time.** An account that made a campaign before this flag existed must not lose its GM
+    // tools the moment this ships.
+    const db = pre0013Db();
+    user(db, 'u_gm', 'gm@example.test');
+    db.prepare('INSERT INTO campaigns (user_id, id, label, payload, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .run('u_gm', 'g_0000000000000000000000', 'Nightfall', '{}', 1000);
+
+    apply0013(db);
+
+    assert.equal(db.prepare('SELECT is_gm FROM users WHERE id = ?').all('u_gm')[0].is_gm, 1);
+});
+
+test('an account that owns no campaign is not swept up by the backfill', () => {
+    // The positive control on the query above: a backfill with no WHERE clause, or one that
+    // matched every row, would pass the test above for the wrong reason.
+    const db = pre0013Db();
+    user(db, 'u_gm', 'gm@example.test');
+    user(db, 'u_player', 'player@example.test');
+    db.prepare('INSERT INTO campaigns (user_id, id, label, payload, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .run('u_gm', 'g_0000000000000000000000', 'Nightfall', '{}', 1000);
+
+    apply0013(db);
+
+    assert.equal(db.prepare('SELECT is_gm FROM users WHERE id = ?').all('u_player')[0].is_gm, 0);
+});
+
+test('an account whose only campaign was deleted before this ran keeps its backfilled flag', () => {
+    // There is no cascade and no re-check here: the backfill runs once, against whatever
+    // `campaigns` holds at that moment. A campaign deleted a minute later does not retroactively
+    // strip the flag — the same "nothing here is repaired" shape every other migration in this
+    // file follows.
+    const db = pre0013Db();
+    user(db, 'u_gm', 'gm@example.test');
+    db.prepare('INSERT INTO campaigns (user_id, id, label, payload, updated_at) VALUES (?, ?, ?, ?, ?)')
+        .run('u_gm', 'g_0000000000000000000000', 'Nightfall', '{}', 1000);
+
+    apply0013(db);
+    db.prepare('DELETE FROM campaigns WHERE user_id = ? AND id = ?')
+        .run('u_gm', 'g_0000000000000000000000');
+
+    assert.equal(db.prepare('SELECT is_gm FROM users WHERE id = ?').all('u_gm')[0].is_gm, 1);
+});
+
+test('0013 leaves every earlier column alone', () => {
+    // The positive control on every earlier migration: a rebuild instead of an ALTER could drop
+    // any of them and every assertion above would still pass.
+    const db = pre0013Db();
+    user(db, 'u_gm', 'gm@example.test');
+    db.prepare('UPDATE users SET character_limit = 40 WHERE id = ?').run('u_gm');
+    db.prepare('INSERT INTO campaigns (user_id, id, label, payload, join_code, updated_at) '
+        + 'VALUES (?, ?, ?, ?, ?, ?)')
+        .run('u_gm', 'g_0000000000000000000000', 'Nightfall', '{}', 'ABCDEFGHJK', 1000);
+
+    apply0013(db);
+
+    const row = db.prepare('SELECT * FROM users WHERE id = ?').all('u_gm')[0];
+    assert.equal(row.character_limit, 40);
+    assert.equal(row.is_gm, 1);
+
+    const campaign = db.prepare('SELECT * FROM campaigns WHERE user_id = ?').all('u_gm')[0];
+    assert.equal(campaign.join_code, 'ABCDEFGHJK');
+    assert.equal(campaign.label, 'Nightfall');
+});

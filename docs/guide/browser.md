@@ -2174,6 +2174,49 @@ works and nobody can reach.
   class on a page that list does not render fails, and the fix would be either adding the page or
   adding an exemption. Reusing a selector already found there costs neither.
 
+## The "I am a GM" seam, and the three places it is checked
+
+**`Identity.IsGm` decides which GM-side panels this browser draws, and decides nothing else.**
+Off by default, ticked by the account itself at `/signin`, carried over the wire beside
+`DisplayName` — see `docs/guide/accounts-server.md` for the route, the migration, and the longer
+case for why a field on `Identity` is not the role that section's own history says not to add.
+Three pages read it, each differently, because each had a different thing already drawn before
+this flag existed that the flag was not allowed to break:
+
+- **`SignIn.razor`, not `SettingsMenu.razor`.** The theme and Hero/Villain switches live in
+  `SettingsMenu` because they are about *this browser's* rendering and apply whether or not
+  anybody is signed in. "I am a GM" is an account preference exactly like the display-name field
+  three lines above it on the same page — persisted server-side, meaningless signed out — so it
+  follows that control's own pattern (`#is-gm` beside `#display-name`, an `Accounts.SetIsGmAsync`
+  beside `SetDisplayNameAsync`, a `_isGmProblem` beside `_nameProblem`) rather than the switches'.
+- **`Campaigns.razor` hides the NPC link and the whole "Games you run" panel, never "Games you are
+  in".** The second panel reads off `Session.Sheet` and `Memberships.MineAsync()` — what a
+  character the browser already holds belongs to, which has nothing to do with who runs anything —
+  and the owner's own framing ("not locking players out from seeing they are in one") is exactly
+  that boundary. A signed-in account that has not ticked the flag sees a one-line nudge toward it
+  in the first panel's place, not silence.
+- **`CampaignApproval.razor` checks ownership before it checks the flag, never the other way
+  round.** `Reading.NotYours` is the server's own scoping (`AccountCampaignStore.ListAsync`
+  excludes a campaign this account does not own) and is unaffected by this flag; `Reading.NotAGm`
+  is new and fires only once a campaign is already confirmed to be this account's. Checked in that
+  order and *before* `Refresh()` runs, not after: `Refresh` is what reads `_label`, the campaign's
+  own payload and its roster, and `<h1>@Title</h1>` draws `_label` regardless of `_state` — so a
+  mutation that moved the flag check after `Refresh`, or ahead of the ownership check, leaked a
+  campaign's name to an account this flag was gating out, or told a stranger to "tick the box"
+  about a game that was never theirs to tick anything about. Both are caught by
+  `CampaignApprovalTests` (`TheGmsOwnRosterIsHiddenOnceTheFlagIsOff`,
+  `TheOwnershipCheckOutranksTheGmFlagForAStranger`), proven by mutating each order and watching the
+  right one fail.
+
+**`FakeApi.SignedInIsGm` defaults `true`, the one deliberate asymmetry with
+`ManagesInvitations`'s `false`.** `ManagesInvitations` gates an admin corner a handful of tests
+opt into; `IsGm` now gates campaign tooling that several hundred of this project's existing
+campaign tests are *about*, with no opinion on this flag one way or the other. Defaulting it off
+would have made every one of those tests set it, for a fact they do not care about — so the
+fixture's default is the common case, and a test that does care sets it explicitly in whichever
+direction it needs, same as `RefuseDisplayNameChanges`'s sibling `RefuseIsGmChanges` is set only
+by the handful of tests about a refusal.
+
 ## Designing an NPC at `/campaign/npc`
 
 **A Foe, a hero, or one of Chapter 8's quick stat blocks, designed in this browser and kept the
@@ -2182,13 +2225,19 @@ link on `Campaigns.razor` — and runs the same `NpcDesigner` the headless `npc`
 server's `design_npc` wrap, client-side, exactly as `CostCalculator`/`CharacterValidator` already
 are for every other page.
 
-- **Gated on sign-in alone, because there is no narrower role to gate on.** A campaign is run by
-  whoever made it — there is no account-level GM flag anywhere in this app, only a
-  per-campaign-membership `IsGm`. Signing in is already "where a signed-in visitor's own tools
-  live," the same ground `Campaigns.razor` itself stands on, and the page follows its exact
-  `_available: bool?` pattern (`AccountCampaignStore.IsAvailableAsync`) rather than inventing a
-  second one. A signed-out visitor can still design and read a result; only the "keep it" controls
-  are withheld.
+- **Designing and reading a result is still gated on nothing, and that is now a deliberate choice
+  rather than "there is no narrower role to gate on" — there is one now, `Identity.IsGm`, see
+  below.** A signed-out visitor can still design and read a result, the same
+  `_available: bool?` / `AccountCampaignStore.IsAvailableAsync` pattern `Campaigns.razor` itself
+  stands on; only "keep it" needs an account. Narrowing the sandbox to GMs would have cost this
+  page the one thing an untried visitor gets out of it — a reason to tick the box in the first
+  place — so it stays open. Only "keep it" is gated.
+- **"Keep it" additionally needs `Identity.IsGm`, not only an account.** A kept NPC files beside a
+  campaign this account runs, and `Campaigns.razor`'s own nav link to this page is itself gated on
+  the flag — so a player who has never ticked it has no obvious way here, and the page still has to
+  answer somebody who arrives anyway without pretending the whole page is theirs to lock. See
+  "The 'I am a GM' seam" below for the flag itself, and `docs/guide/accounts-server.md` for why it
+  is a preference and not a permission.
 - **A page never injects the calculators it is built from by name.** `RulesRepository`,
   `CostCalculator`, `CharacterValidator` and `DerivedStatsCalculator` are exactly the types
   `WebPresentationTests.NoPageNamesATypeThisProjectDeclares` scans for, so this page injects

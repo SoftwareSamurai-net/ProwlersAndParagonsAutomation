@@ -14,9 +14,11 @@ namespace ProwlersAndParagons.Web.Tests;
 /// <c>data/rules/*.json</c>, so a request that designs here against invented data and wrongly
 /// against the rulebook would have been tested for nothing.</para>
 ///
-/// <para><b>Gated on sign-in alone</b>, mirroring <c>Campaigns.razor</c>: a signed-out visitor
-/// can still design and read a result, but the "keep it" controls appear only once
-/// <see cref="FakeApi.SignedIn"/> says somebody is here.</para>
+/// <para><b>Designing and reading a result needs no account, by design</b> — a signed-out visitor
+/// can still design and read a result. Only "keep it" is gated, and it now takes the account's
+/// own "I am a GM" flag as well as being signed in; see <see cref="FakeApi.SignedInIsGm"/> and
+/// the note at the top of <c>DesignNpc.razor</c> for why the rest of the page stays open to
+/// everyone while the nav link to it in <c>Campaigns.razor</c> is itself gated on the flag.</para>
 /// </summary>
 public sealed class DesignNpcTests
 {
@@ -155,6 +157,29 @@ public sealed class DesignNpcTests
 
         await page.WaitForAssertionAsync(
             () => Assert.Contains("Kept, under your own characters.", page.Markup, StringComparison.Ordinal));
+    }
+
+    /// <summary>
+    /// Designing and reading still work for an account that is signed in but has not ticked
+    /// "I am a GM" — only the control that would keep the result is withheld, with a nudge rather
+    /// than silence, same as a signed-out visitor is nudged toward an account instead.
+    /// </summary>
+    [Fact]
+    public async Task ASignedInAccountThatIsNotAGmCanDesignButNotKeep()
+    {
+        using var ctx = new RenderContext();
+        ctx.Api.SignedIn = ("acct_player", "A Player");
+        ctx.Api.SignedInIsGm = false;
+
+        var page = ctx.Render<DesignNpc>();
+        await page.WaitForAssertionAsync(() => Assert.DoesNotContain("Looking", page.Markup));
+
+        Fill(page, name: "Unkeepable Foe", powers: "blast", talents: "charm");
+        page.Find("button.primary").Click();
+
+        Assert.Contains("Unkeepable Foe", page.Markup, StringComparison.Ordinal);
+        Assert.DoesNotContain("Save to my characters", page.Markup, StringComparison.Ordinal);
+        Assert.Contains("I am a GM", page.Markup, StringComparison.Ordinal);
     }
 
     [Fact]
