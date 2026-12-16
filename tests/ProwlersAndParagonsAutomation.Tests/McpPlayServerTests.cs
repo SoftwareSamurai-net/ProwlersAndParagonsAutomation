@@ -4423,6 +4423,9 @@ public sealed class McpPlayServerTests
                 PlayRulesRepository.CombatFile => _play.GetCombat(id).SourceRef,
                 PlayRulesRepository.GrittyFile => _play.GetGritty(id).SourceRef,
                 PlayRulesRepository.ResolveFile => _play.GetResolve(id).SourceRef,
+                PlayRulesRepository.EquipmentFile => _play.GetEquipment(id).SourceRef,
+                PlayRulesRepository.EnvironmentFile => _play.GetEnvironment(id).SourceRef,
+                PlayRulesRepository.PowerEffectsFile => _play.GetPowerEffect(id).SourceRef,
                 var other => throw new InvalidOperationException($"Unknown play rules file {other}.")
             };
         }

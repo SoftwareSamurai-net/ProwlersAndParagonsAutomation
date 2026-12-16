@@ -479,6 +479,23 @@ public sealed record SpendAdversity(
 /// <param name="Target">Who is bleeding out.</param>
 public sealed record Stabilise(string Actor, string Target) : Intent(Actor);
 
+/// <summary>
+/// Ch.2 p.33's Luck: dice out of the actor's Luck pool, spent on the roll on the table — the attack
+/// they made, or the defence they made against one.
+/// </summary>
+/// <param name="Actor">Whose Luck. They must be one side of <see cref="EncounterState.LastAttack"/>.</param>
+/// <param name="Dice">How many Luck dice, at least one and no more than they hold.</param>
+/// <param name="Oppose">
+/// Which of the page's two uses. False, the default, adds the dice to the actor's own roll; true
+/// rolls them separately and takes their successes off the other side's roll, no lower than none.
+///
+/// <para><b>Both are kept because the page prints both</b>, though they are nearly one purchase
+/// here: a fight's only rolls are an attack and the defence against it, and the actor always has a
+/// roll of their own on the table to add to. Where they differ is the floor — an opposed roll
+/// cannot be taken below nothing, so dice added to one's own side are never worth less.</para>
+/// </param>
+public sealed record SpendLuck(string Actor, int Dice, bool Oppose = false) : Intent(Actor);
+
 /// <summary>Done: pass the turn to whoever is next in the order.</summary>
 public sealed record EndTurn(string Actor) : Intent(Actor);
 

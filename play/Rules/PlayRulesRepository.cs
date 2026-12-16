@@ -6,7 +6,7 @@ using ProwlersAndParagonsAutomation.Play.Rules.Models;
 namespace ProwlersAndParagonsAutomation.Play.Rules;
 
 /// <summary>
-/// Loads and caches the seven <c>data/rules/play</c> files — the play rules, which resolve an
+/// Loads and caches the eight <c>data/rules/play</c> files — the play rules, which resolve an
 /// action, as opposed to the character rules <see cref="RulesRepository"/> answers about cost and
 /// validity.
 ///
@@ -61,6 +61,9 @@ public sealed class PlayRulesRepository
     /// <inheritdoc cref="PlayMetaFile"/>
     public const string EnvironmentFile = "environment.json";
 
+    /// <inheritdoc cref="PlayMetaFile"/>
+    public const string PowerEffectsFile = "power_effects.json";
+
     /// <summary>
     /// Every play rules file a self-loading host must supply. <b>Deliberately not
     /// <see cref="RulesRepository.DataFileNames"/> and never merged into it</b>: that list is what a
@@ -70,7 +73,7 @@ public sealed class PlayRulesRepository
     public static IReadOnlyList<string> DataFileNames { get; } =
     [
         PlayMetaFile, ChallengeFile, CombatFile, GrittyFile, ResolveFile, EquipmentFile,
-        EnvironmentFile
+        EnvironmentFile, PowerEffectsFile
     ];
 
     private readonly IRulesSource _source;
@@ -82,6 +85,7 @@ public sealed class PlayRulesRepository
     private PlayFile<ResolveEntry>? _resolve;
     private PlayFile<EquipmentEntry>? _equipment;
     private PlayFile<EnvironmentEntry>? _environment;
+    private PlayFile<PowerEffectEntry>? _powerEffects;
 
     private Dictionary<string, PlayMetaEntry>? _metaMap;
     private Dictionary<string, ChallengeEntry>? _challengeMap;
@@ -90,6 +94,7 @@ public sealed class PlayRulesRepository
     private Dictionary<string, ResolveEntry>? _resolveMap;
     private Dictionary<string, EquipmentEntry>? _equipmentMap;
     private Dictionary<string, EnvironmentEntry>? _environmentMap;
+    private Dictionary<string, PowerEffectEntry>? _powerEffectsMap;
 
     /// <summary>Reads the play rules from an arbitrary source — a directory, memory, anywhere.</summary>
     public PlayRulesRepository(IRulesSource source) => _source = source;
@@ -135,6 +140,20 @@ public sealed class PlayRulesRepository
     public PlayFile<EnvironmentEntry> Environment => _environment ??= Load<EnvironmentEntry>(EnvironmentFile);
 
     /// <summary>
+    /// Chapter 2 Characters, pp.28-42 — Luck's pool, and what Ensnare, Mind Control and Stun stop a
+    /// target doing.
+    ///
+    /// <para><b>The second file here from outside the play block, for the reason
+    /// <see cref="Equipment"/> is.</b> Chapter 4's <c>special_effects</c> (p.76) names three Powers
+    /// as the sources of a special effect and says how long one lasts, and never what one does; the
+    /// Power's own page in Chapter 2 is the only place that is printed. Luck is a roll mechanic the
+    /// play block never mentions at all. <c>play/</c> may not read <c>data/rules/powers.json</c>,
+    /// so what a fight needs from those pages has to be here — and only that: costs, ranges and the
+    /// Pros and Cons stay the character rules'.</para>
+    /// </summary>
+    public PlayFile<PowerEffectEntry> PowerEffects => _powerEffects ??= Load<PowerEffectEntry>(PowerEffectsFile);
+
+    /// <summary>
     /// One entry by id, or a throw naming the file and the id.
     ///
     /// <para><b>Missing is a throw and not a null</b>, unlike the character repository's lookups.
@@ -169,6 +188,10 @@ public sealed class PlayRulesRepository
     public EnvironmentEntry GetEnvironment(string id) =>
         Get(_environmentMap ??= Environment.Entries.ToDictionary(e => e.Id, StringComparer.Ordinal), id, EnvironmentFile);
 
+    /// <inheritdoc cref="GetMeta"/>
+    public PowerEffectEntry GetPowerEffect(string id) =>
+        Get(_powerEffectsMap ??= PowerEffects.Entries.ToDictionary(e => e.Id, StringComparer.Ordinal), id, PowerEffectsFile);
+
     /// <summary>
     /// Every entry id in the store, with the file it is in — what a table-settings check needs to
     /// prove a switch names a rule the book actually prints.
@@ -180,7 +203,8 @@ public sealed class PlayRulesRepository
             .Concat(Gritty.Entries.Select(e => (GrittyFile, e.Id)))
             .Concat(Resolve.Entries.Select(e => (ResolveFile, e.Id)))
             .Concat(Equipment.Entries.Select(e => (EquipmentFile, e.Id)))
-            .Concat(Environment.Entries.Select(e => (EnvironmentFile, e.Id)));
+            .Concat(Environment.Entries.Select(e => (EnvironmentFile, e.Id)))
+            .Concat(PowerEffects.Entries.Select(e => (PowerEffectsFile, e.Id)));
 
     private static T Get<T>(Dictionary<string, T> map, string id, string fileName) =>
         map.TryGetValue(id, out var entry)

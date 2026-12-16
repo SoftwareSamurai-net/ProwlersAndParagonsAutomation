@@ -91,7 +91,13 @@ public sealed class PlayRulesDataTests
             "Ch.7 Environment",
             EnvRules.FirstPage,
             EnvRules.LastPage,
-            ["ch07-environment.json", "ch00-introduction.json"])
+            ["ch07-environment.json", "ch00-introduction.json"]),
+        new(
+            "power_effects.json",
+            "Ch.2 Characters",
+            CanonicalPowerEffects.FirstPage,
+            CanonicalPowerEffects.LastPage,
+            ["ch02-characters.json", "ch00-introduction.json"])
     ];
 
     private static PlayFileFacts FactsFor(string fileName) =>
@@ -438,6 +444,38 @@ public sealed class PlayRulesDataTests
         WeaponBonusModel? WeaponBonus,
         IReadOnlyList<WeaponRowModel>? Weapons,
         EquipmentInterpretationModel? Interpretation);
+
+    // ── Chapter 2: power_effects.json ────────────────────────────────────────
+
+    private sealed record PowerLuckModel(
+        string DiceEqualTo,
+        string GainedAt,
+        string UsableOn,
+        int DiceAddedPerLuckDie,
+        int WorkedExampleLuckDice,
+        string MayOppose,
+        bool OpposingDiceSuccessesAreSubtracted,
+        bool HappensAutomatically);
+
+    private sealed record PowerConditionModel(
+        string Target,
+        string WhatItDoes,
+        string? Lasts,
+        IReadOnlyList<string> ResistedBy,
+        string? AlsoResistedBy);
+
+    private sealed record PowerEffectEntry(
+        string Id,
+        string Name,
+        string Kind,
+        string PrintedUnder,
+        string Description,
+        IReadOnlyList<string> VerifiedFields,
+        string SourceRef,
+        IReadOnlyList<string>? CorroboratedBy,
+        string? Ambiguity,
+        PowerLuckModel? Luck,
+        PowerConditionModel? Condition);
 
     // ── Chapter 7: environment.json ──────────────────────────────────────────
 
@@ -1509,6 +1547,7 @@ public sealed class PlayRulesDataTests
     private static PlayFile<GrittyEntry> Gritty() => Load<GrittyEntry>("gritty.json");
     private static PlayFile<EquipmentEntry> Equipment() => Load<EquipmentEntry>("equipment.json");
     private static PlayFile<EnvironmentEntry> Environment() => Load<EnvironmentEntry>("environment.json");
+    private static PlayFile<PowerEffectEntry> PowerEffects() => Load<PowerEffectEntry>("power_effects.json");
 
     private static MetaEntry MetaEntryById(string id) => Meta().Entries.Single(e => e.Id == id);
     private static CombatEntry CombatEntryById(string id) => Combat().Entries.Single(e => e.Id == id);
@@ -2980,6 +3019,41 @@ public sealed class PlayRulesDataTests
     /// narrowing <see cref="EveryChapterFourEntryNamesAHeadingPrintedOnThePageItCites"/> makes and
     /// with the same known limit: it cannot tell two headings on one page apart.
     /// </summary>
+    /// <summary>
+    /// <c>power_effects.json</c>'s four entries each name the Power heading on their page — the
+    /// narrowing the Chapter 4 and 6 checks make, with the same known limit.
+    /// </summary>
+    [Fact]
+    public void EveryChapterTwoEntryNamesAHeadingPrintedOnThePageItCites()
+    {
+        var headings = ChapterHeadings("ch02-characters.json");
+
+        // Positive control: the lookup found the chapter's headings at all.
+        Assert.True(headings.Count >= 100, $"Only {headings.Count} headings were read out of Chapter 2.");
+
+        // Negative control, on a heading that really exists on another page: LUCK is p.33's.
+        Assert.Contains((33, "LUCK"), headings);
+        Assert.DoesNotContain((34, "LUCK"), headings);
+
+        var faults = new List<string>();
+
+        foreach (var entry in PowerEffects().Entries)
+        {
+            var page = int.Parse(
+                Regex.Match(entry.SourceRef, @"\bp\.(\d+)\b").Groups[1].Value,
+                CultureInfo.InvariantCulture);
+
+            if (!headings.Contains((page, entry.PrintedUnder)))
+            {
+                faults.Add(
+                    $"power_effects.json/{entry.Id}: printed_under '{entry.PrintedUnder}' is not a "
+                    + $"heading on p.{page} of Chapter 2");
+            }
+        }
+
+        Assert.True(faults.Count == 0, string.Join("; ", faults));
+    }
+
     [Fact]
     public void EveryChapterSixEntryNamesAHeadingPrintedOnThePageItCites()
     {
@@ -5484,6 +5558,8 @@ public sealed class PlayRulesDataTests
                 "hold_breath_minutes_equal_to", "minor_withstood_for_minutes_equal_to",
                 "major_withstood_for_pages_equal_to"),
             ["roll"] = Keys(
+                // Chapter 2
+                "dice_added_per_luck_die", "opposing_dice_successes_are_subtracted",
                 "die_sides", "pool_formula", "success_map", "dice_rolled", "counting_faces",
                 "dice_per_success", "gm_may_veto", "net_success_formula", "min_dice", "max_dice",
                 "sixes_explode", "decided_after_the_roll", "explosion_recurses_while_sixes_keep_coming",
@@ -5540,6 +5616,8 @@ public sealed class PlayRulesDataTests
                 "full_rest_difficulty", "stabilise_threshold", "stabilise_difficulty",
                 "defense_must_exceed_the_attack_roll_by"),
             ["effect"] = Keys(
+                // Chapter 2
+                "usable_on", "may_oppose", "what_it_does",
                 "outcome", "embellishment", "held_by", "size", "must_not_contradict_the_narration",
                 "must_not_render_it_meaningless", "trade", "requires_agreement_of_both",
                 "opponent_may_refuse", "silver_linings_and_complications_decided_by",
@@ -5685,6 +5763,8 @@ public sealed class PlayRulesDataTests
                 "footnoted_row_names", "options_are_referenced_not_transcribed", "effects",
                 "traits", "rank_min", "rank_max"),
             ["duration"] = Keys(
+                // Chapter 2
+                "gained_at",
                 "penalty_duration", "regain_consciousness", "limit_per_story",
                 "limit_per_scene_per_group", "concurrent_scenes_each_allow_one",
                 "may_last_longer_than_an_instant", "typical_exchanges", "arduous_exchanges_min",
@@ -5752,6 +5832,7 @@ public sealed class PlayRulesDataTests
         Assert.Equal(meta.Header.VerifiedFieldsClosedList, resolve.Header.VerifiedFieldsClosedList);
         Assert.Equal(meta.Header.VerifiedFieldsClosedList, Equipment().Header.VerifiedFieldsClosedList);
         Assert.Equal(meta.Header.VerifiedFieldsClosedList, Environment().Header.VerifiedFieldsClosedList);
+        Assert.Equal(meta.Header.VerifiedFieldsClosedList, PowerEffects().Header.VerifiedFieldsClosedList);
 
         var closed = meta.Header.VerifiedFieldsClosedList;
         Assert.NotEmpty(closed);
@@ -5818,6 +5899,7 @@ public sealed class PlayRulesDataTests
             .Concat(Gritty().Entries.Select(e => (e.Id, e.Kind)))
             .Concat(Equipment().Entries.Select(e => (e.Id, e.Kind)))
             .Concat(Environment().Entries.Select(e => (e.Id, e.Kind)))
+            .Concat(PowerEffects().Entries.Select(e => (e.Id, e.Kind)))
             .ToList();
 
         Assert.True(kinds.Count >= 139, $"Only {kinds.Count} entries were read across the seven files.");
@@ -5843,6 +5925,7 @@ public sealed class PlayRulesDataTests
     [InlineData("gritty.json")]
     [InlineData("equipment.json")]
     [InlineData("environment.json")]
+    [InlineData("power_effects.json")]
     public void EachFileSaysWhatItIsWhereItSitsAndThatNothingReadsIt(string fileName)
     {
         var header = HeaderOf(fileName);
@@ -5861,6 +5944,7 @@ public sealed class PlayRulesDataTests
         "gritty.json" => Gritty().Header,
         "equipment.json" => Equipment().Header,
         "environment.json" => Environment().Header,
+        "power_effects.json" => PowerEffects().Header,
         _ => Resolve().Header
     };
 
@@ -5873,7 +5957,8 @@ public sealed class PlayRulesDataTests
             .Concat(Combat().Entries.Select(e => (e.Id, (object)e, e.VerifiedFields)))
             .Concat(Gritty().Entries.Select(e => (e.Id, (object)e, e.VerifiedFields)))
             .Concat(Equipment().Entries.Select(e => (e.Id, (object)e, e.VerifiedFields)))
-            .Concat(Environment().Entries.Select(e => (e.Id, (object)e, e.VerifiedFields)));
+            .Concat(Environment().Entries.Select(e => (e.Id, (object)e, e.VerifiedFields)))
+            .Concat(PowerEffects().Entries.Select(e => (e.Id, (object)e, e.VerifiedFields)));
 
     /// <summary>
     /// <b>Descriptions in <c>data/rules/</c> are this project's own words, never the book's.</b>
@@ -5908,6 +5993,9 @@ public sealed class PlayRulesDataTests
     [InlineData(
         "environment.json",
         "Falls are treated like attacks that can only be resisted with passive defenses")]
+    [InlineData(
+        "power_effects.json",
+        "You gain a number of Luck dice equal to your Luck rank at the start of every issue.")]
     public void NoDescriptionRepeatsARunOfTheBooksOwnWords(string fileName, string knownCorpusSentence)
     {
         const int run = 10;
@@ -6108,6 +6196,10 @@ public sealed class PlayRulesDataTests
     [InlineData("environment.json", "chapter opening")]
     [InlineData("environment.json", "description column")]
     [InlineData("environment.json", "powers.json")]
+    [InlineData("power_effects.json", "powers.json")]
+    [InlineData("power_effects.json", "Control")]
+    [InlineData("power_effects.json", "Unbelievable")]
+    [InlineData("power_effects.json", "Willpower instead of Toughness")]
     public void TheHeaderSaysWhatWasDeliberatelyLeftOut(string fileName, string mustName)
     {
         var omitted = HeaderOf(fileName).DeliberatelyOmitted;
@@ -6135,6 +6227,7 @@ public sealed class PlayRulesDataTests
     [InlineData("gritty.json")]
     [InlineData("equipment.json")]
     [InlineData("environment.json")]
+    [InlineData("power_effects.json")]
     public void EveryFieldInAPlayRulesFileDeserializesIntoATestModel(string fileName)
     {
         var json = File.ReadAllText(Path.Combine(PlayDataPath, fileName));
@@ -6147,6 +6240,7 @@ public sealed class PlayRulesDataTests
             "gritty.json" => JsonSerializer.Deserialize<PlayFile<GrittyEntry>>(json, Strict()),
             "equipment.json" => JsonSerializer.Deserialize<PlayFile<EquipmentEntry>>(json, Strict()),
             "environment.json" => JsonSerializer.Deserialize<PlayFile<EnvironmentEntry>>(json, Strict()),
+            "power_effects.json" => JsonSerializer.Deserialize<PlayFile<PowerEffectEntry>>(json, Strict()),
             _ => JsonSerializer.Deserialize<PlayFile<ResolveEntry>>(json, Strict())
         });
 
@@ -7337,7 +7431,29 @@ public sealed class PlayRulesDataTests
             ["diseases_table.diseases_table.options_are_referenced_not_transcribed"] = Is(EnvRules.ToxinTableOptionsAreReferencedNotTranscribed),
             // drugs_and_poisons_table
             ["drugs_and_poisons_table.drugs_and_poisons_table.footnoted_row_names"] = Is(EnvRules.DrugsFootnotedRowNames),
-            ["drugs_and_poisons_table.drugs_and_poisons_table.options_are_referenced_not_transcribed"] = Is(EnvRules.ToxinTableOptionsAreReferencedNotTranscribed)
+            ["drugs_and_poisons_table.drugs_and_poisons_table.options_are_referenced_not_transcribed"] = Is(EnvRules.ToxinTableOptionsAreReferencedNotTranscribed),
+
+            // ── power_effects.json, Chapter 2 pp.28-42 ──────────────────────
+            ["luck.luck.dice_equal_to"] = Is(CanonicalPowerEffects.Luck.DiceEqualTo),
+            ["luck.luck.gained_at"] = Is(CanonicalPowerEffects.Luck.GainedAt),
+            ["luck.luck.usable_on"] = Is(CanonicalPowerEffects.Luck.UsableOn),
+            ["luck.luck.dice_added_per_luck_die"] = Is(CanonicalPowerEffects.Luck.DiceAddedPerLuckDie),
+            ["luck.luck.worked_example_luck_dice"] = Is(CanonicalPowerEffects.Luck.WorkedExampleLuckDice),
+            ["luck.luck.may_oppose"] = Is(CanonicalPowerEffects.Luck.MayOppose),
+            ["luck.luck.opposing_dice_successes_are_subtracted"] = Is(CanonicalPowerEffects.Luck.OpposingDiceSuccessesAreSubtracted),
+            ["luck.luck.happens_automatically"] = Is(CanonicalPowerEffects.Luck.HappensAutomatically),
+            ["ensnare.condition.target"] = Is(CanonicalPowerEffects.Ensnare.Target),
+            ["ensnare.condition.what_it_does"] = Is(CanonicalPowerEffects.Ensnare.WhatItDoes),
+            ["ensnare.condition.lasts"] = Is(CanonicalPowerEffects.Ensnare.Lasts),
+            ["ensnare.condition.resisted_by"] = Is(CanonicalPowerEffects.Ensnare.ResistedBy),
+            ["ensnare.condition.also_resisted_by"] = Is(CanonicalPowerEffects.Ensnare.AlsoResistedBy),
+            ["mind_control.condition.target"] = Is(CanonicalPowerEffects.MindControl.Target),
+            ["mind_control.condition.what_it_does"] = Is(CanonicalPowerEffects.MindControl.WhatItDoes),
+            ["mind_control.condition.lasts"] = Is(CanonicalPowerEffects.MindControl.Lasts),
+            ["mind_control.condition.resisted_by"] = Is(CanonicalPowerEffects.MindControl.ResistedBy),
+            ["stun.condition.target"] = Is(CanonicalPowerEffects.Stun.Target),
+            ["stun.condition.what_it_does"] = Is(CanonicalPowerEffects.Stun.WhatItDoes),
+            ["stun.condition.resisted_by"] = Is(CanonicalPowerEffects.Stun.ResistedBy)
         };
 
     private static HashSet<string> RegisteredPaths =>
@@ -7373,9 +7489,9 @@ public sealed class PlayRulesDataTests
         // and prove nothing, which is the exact shape of the four guard failures CLAUDE.md lists.
         Assert.True(
             leaves >= 820,
-            $"The walk found only {leaves} fact fields across the seven files, which is fewer than "
-            + "the entries carry — there are 878 today, 98 of them Chapter 3's, 388 Chapter 4's "
-            + "and 174 Chapter 7's. It has stopped reading the models; fix the walk, not this "
+            $"The walk found only {leaves} fact fields across the eight files, which is fewer than "
+            + "the entries carry — there are 898 today, 98 of them Chapter 3's, 388 Chapter 4's, "
+            + "174 Chapter 7's and 20 Chapter 2's. It has stopped reading the models; fix the walk, not this "
             + "number.");
 
         Assert.True(faults.Count == 0, string.Join("; ", faults));
@@ -7427,6 +7543,9 @@ public sealed class PlayRulesDataTests
 
         if (Environment().Entries.Any(e => string.Equals(e.Id, entryId, StringComparison.Ordinal)))
             return nameof(CanonicalEnvironmentRules);
+
+        if (PowerEffects().Entries.Any(e => string.Equals(e.Id, entryId, StringComparison.Ordinal)))
+            return nameof(CanonicalPowerEffects);
 
         return nameof(CanonicalChallengeRules);
     }
@@ -7785,7 +7904,8 @@ public sealed class PlayRulesDataTests
             .Concat(Combat().Entries.Select(e => (e.Id, (object)e)))
             .Concat(Gritty().Entries.Select(e => (e.Id, (object)e)))
             .Concat(Equipment().Entries.Select(e => (e.Id, (object)e)))
-            .Concat(Environment().Entries.Select(e => (e.Id, (object)e)));
+            .Concat(Environment().Entries.Select(e => (e.Id, (object)e)))
+            .Concat(PowerEffects().Entries.Select(e => (e.Id, (object)e)));
 
     /// <summary>All three files, as (file, id, source_ref, corroborated_by) rows.</summary>
     private static IEnumerable<(string File, string Id, string SourceRef, IReadOnlyList<string>? CorroboratedBy)>
@@ -7796,7 +7916,8 @@ public sealed class PlayRulesDataTests
             .Concat(Combat().Entries.Select(e => ("combat.json", e.Id, e.SourceRef, e.CorroboratedBy)))
             .Concat(Gritty().Entries.Select(e => ("gritty.json", e.Id, e.SourceRef, e.CorroboratedBy)))
             .Concat(Equipment().Entries.Select(e => ("equipment.json", e.Id, e.SourceRef, e.CorroboratedBy)))
-            .Concat(Environment().Entries.Select(e => ("environment.json", e.Id, e.SourceRef, e.CorroboratedBy)));
+            .Concat(Environment().Entries.Select(e => ("environment.json", e.Id, e.SourceRef, e.CorroboratedBy)))
+            .Concat(PowerEffects().Entries.Select(e => ("power_effects.json", e.Id, e.SourceRef, e.CorroboratedBy)));
 
     /// <summary>
     /// The descriptions of one file, as (id, description) pairs. <c>resolve.json</c> is the one

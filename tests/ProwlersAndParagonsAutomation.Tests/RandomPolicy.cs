@@ -312,6 +312,34 @@ internal sealed class RandomPolicy : IPolicy
             Target: state.Combatants.Keys.Order(StringComparer.Ordinal).FirstOrDefault());
     }
 
+    private int _nextLucky;
+
+    /// <summary>
+    /// Ch.2 p.33's Luck, on every turn — a hook beside the cycle for the reason <see cref="Tosses"/>
+    /// is one: another branch would lengthen the cycle every coverage control is tuned to.
+    ///
+    /// <para><b>It alternates between the two sides of the roll on the table and the actor</b>, so
+    /// an attacker adding to their own roll, a defender adding to theirs, either of them opposing
+    /// the other's, and somebody with no roll on the table at all are all inside the property — as
+    /// are the spends of more Luck than the spender holds, which are refusals.</para>
+    /// </summary>
+    public SpendLuck Lucky(EncounterState state, Combatant actor)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var who = (_nextLucky++ % 3, state.LastAttack) switch
+        {
+            (0, { } last) => last.Actor,
+            (1, { } last) => last.Target,
+            _ => actor.Id
+        };
+
+        Emitted.Add(nameof(SpendLuck));
+
+        return new SpendLuck(who, Dice: 1 + Pick(3), Oppose: Coin());
+    }
+
     /// <inheritdoc/>
     public Intent? AfterRoll(EncounterState state, Combatant actor)
     {
