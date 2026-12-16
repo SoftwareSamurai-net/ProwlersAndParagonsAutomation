@@ -464,6 +464,20 @@ public sealed class PlayRulesDataTests
         IReadOnlyList<string> ResistedBy,
         string? AlsoResistedBy);
 
+    private sealed record PowerAnimationModel(
+        IReadOnlyList<string> Abilities,
+        string Powers,
+        int TraitsAtFullRank,
+        string OtherTraitsRank,
+        string FullRankTraitChosen,
+        string Lacks,
+        string ActsOnly,
+        string Lasts,
+        int RankLostPerExtraObjectDice,
+        string StructureLimit);
+
+    private sealed record PowerAlternateFormModel(string FormCreatedAs, int ResolvePools, string ResolveIs);
+
     private sealed record PowerEffectEntry(
         string Id,
         string Name,
@@ -475,7 +489,9 @@ public sealed class PlayRulesDataTests
         IReadOnlyList<string>? CorroboratedBy,
         string? Ambiguity,
         PowerLuckModel? Luck,
-        PowerConditionModel? Condition);
+        PowerConditionModel? Condition,
+        PowerAnimationModel? Animation,
+        PowerAlternateFormModel? AlternateForm);
 
     // ── Chapter 7: environment.json ──────────────────────────────────────────
 
@@ -5617,7 +5633,7 @@ public sealed class PlayRulesDataTests
                 "defense_must_exceed_the_attack_roll_by"),
             ["effect"] = Keys(
                 // Chapter 2
-                "usable_on", "may_oppose", "what_it_does",
+                "usable_on", "may_oppose", "what_it_does", "abilities", "acts_only", "resolve_is",
                 "outcome", "embellishment", "held_by", "size", "must_not_contradict_the_narration",
                 "must_not_render_it_meaningless", "trade", "requires_agreement_of_both",
                 "opponent_may_refuse", "silver_linings_and_complications_decided_by",
@@ -7434,6 +7450,19 @@ public sealed class PlayRulesDataTests
             ["drugs_and_poisons_table.drugs_and_poisons_table.options_are_referenced_not_transcribed"] = Is(EnvRules.ToxinTableOptionsAreReferencedNotTranscribed),
 
             // ── power_effects.json, Chapter 2 pp.28-42 ──────────────────────
+            ["alternate_form.alternate_form.form_created_as"] = Is(CanonicalPowerEffects.AlternateForm.FormCreatedAs),
+            ["alternate_form.alternate_form.resolve_pools"] = Is(CanonicalPowerEffects.AlternateForm.ResolvePools),
+            ["alternate_form.alternate_form.resolve_is"] = Is(CanonicalPowerEffects.AlternateForm.ResolveIs),
+            ["animation.animation.abilities"] = Is(CanonicalPowerEffects.Animation.Abilities),
+            ["animation.animation.powers"] = Is(CanonicalPowerEffects.Animation.Powers),
+            ["animation.animation.traits_at_full_rank"] = Is(CanonicalPowerEffects.Animation.TraitsAtFullRank),
+            ["animation.animation.other_traits_rank"] = Is(CanonicalPowerEffects.Animation.OtherTraitsRank),
+            ["animation.animation.full_rank_trait_chosen"] = Is(CanonicalPowerEffects.Animation.FullRankTraitChosen),
+            ["animation.animation.lacks"] = Is(CanonicalPowerEffects.Animation.Lacks),
+            ["animation.animation.acts_only"] = Is(CanonicalPowerEffects.Animation.ActsOnly),
+            ["animation.animation.lasts"] = Is(CanonicalPowerEffects.Animation.Lasts),
+            ["animation.animation.rank_lost_per_extra_object_dice"] = Is(CanonicalPowerEffects.Animation.RankLostPerExtraObjectDice),
+            ["animation.animation.structure_limit"] = Is(CanonicalPowerEffects.Animation.StructureLimit),
             ["luck.luck.dice_equal_to"] = Is(CanonicalPowerEffects.Luck.DiceEqualTo),
             ["luck.luck.gained_at"] = Is(CanonicalPowerEffects.Luck.GainedAt),
             ["luck.luck.usable_on"] = Is(CanonicalPowerEffects.Luck.UsableOn),

@@ -469,6 +469,7 @@ public sealed partial class Encounter
         // beside them saying they are not.
         var order = everyone.Values
             .Where(c => !forfeited.Contains(c.Id, StringComparer.Ordinal))
+            .Where(c => !MakerIsDown(everyone, c))
             .OrderBy(c => minionsLast && c.Kind == CombatantKind.MinionGroup ? 1 : 0)
             .ThenBy(Seizing)
             .ThenByDescending(EffectiveEdge)

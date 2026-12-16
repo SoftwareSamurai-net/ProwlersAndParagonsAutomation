@@ -194,6 +194,8 @@ public abstract class StylePolicy : IPolicy
         .. state.Combatants.Values
             .Where(c => !string.Equals(c.Side, actor.Side, StringComparison.Ordinal))
             .Where(c => !c.Defeated(0) || (c.Kind == CombatantKind.MinionGroup && c.GroupSize > 0))
+            .Where(c => c.Summoner is not { } maker
+                        || (state.Combatants.TryGetValue(maker, out var who) && !who.Defeated(0)))
     ];
 
     /// <summary>
@@ -283,6 +285,11 @@ public abstract class StylePolicy : IPolicy
         ArgumentNullException.ThrowIfNull(actor);
 
         if (actor.Kind == CombatantKind.MinionGroup) return 0;
+
+        // A being a Hero animated (Ch.2 p.22) is the Hero's, not one of p.85's NPCs: the GM's pool
+        // does not pay for the party's statues.
+        if (actor.Summoner is { } maker && state.Combatants.TryGetValue(maker, out var who) && who.HoldsResolve)
+            return 0;
 
         return actor.HoldsResolve ? actor.Resolve : state.Adversity;
     }

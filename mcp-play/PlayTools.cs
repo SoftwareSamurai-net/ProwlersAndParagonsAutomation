@@ -882,7 +882,7 @@ public sealed class PlayTools
 
             var standing = sides
                 .Where(s => state.Combatants.Values
-                    .Any(c => string.Equals(c.Side, s, StringComparison.Ordinal) && !c.Defeated(floor)))
+                    .Any(c => string.Equals(c.Side, s, StringComparison.Ordinal) && state.StillFighting(c, floor)))
                 .ToList();
 
             if (standing.Count != 1) draws++;
@@ -960,13 +960,16 @@ public sealed class PlayTools
 
             var standing = sides
                 .Where(side => state.Combatants.Values
-                    .Any(c => string.Equals(c.Side, side, StringComparison.Ordinal) && !c.Defeated(floor)))
+                    .Any(c => string.Equals(c.Side, side, StringComparison.Ordinal) && state.StillFighting(c, floor)))
                 .ToList();
 
             if (standing.Count == 1) wins[standing[0]]++;
             else draws++;
 
-            foreach (var combatant in state.Combatants.Values)
+            // <b>A being Animation brought in mid-fight (Ch.2 p.22) has no row of its own</b>: the
+            // report is per combatant the caller sent, and a being is its maker's. It still
+            // counts for its side standing, above; its own Health and blows are not tallied.
+            foreach (var combatant in state.Combatants.Values.Where(c => tallies.ContainsKey(c.Id)))
             {
                 if (combatant.Defeated(floor)) defeats[combatant.Id]++;
 
@@ -982,11 +985,11 @@ public sealed class PlayTools
 
             foreach (var attack in result.Observed.Attacks)
             {
-                tallies[attack.Attacker].Attacking(attack);
-                tallies[attack.Target].Defending(attack);
+                if (tallies.TryGetValue(attack.Attacker, out var by)) by.Attacking(attack);
+                if (tallies.TryGetValue(attack.Target, out var at)) at.Defending(attack);
             }
 
-            foreach (var defeat in result.Observed.Defeats)
+            foreach (var defeat in result.Observed.Defeats.Where(d => tallies.ContainsKey(d.Combatant)))
                 tallies[defeat.Combatant].Defeated(defeat);
         }
 
@@ -1979,6 +1982,13 @@ public sealed class PlayTools
 
             if (holding.Length > 0) combatant = combatant.Carrying(holding);
 
+            if (entry["alternate_form"] is { } other
+                && !TryReadAlternateForm(other, position, rung, combatant, size, invisible, hardTarget, ready,
+                    out combatant, out problem))
+            {
+                return false;
+            }
+
             return true;
         }
         // A sheet in the right shape that the engine cannot derive a figure from — an invented
@@ -1994,6 +2004,68 @@ public sealed class PlayTools
                 + "prowlers-and-paragons, check_character.");
             return false;
         }
+    }
+
+    /// <summary>
+    /// Ch.2 p.21's Alternate Form, as the GM sets the fight up: the other form's own sheet, when the
+    /// change comes (<c>swap</c>: <c>on_page</c>, <c>at_health</c> or both, the first to come), and
+    /// whether the damage taken comes along (<c>health</c>: <c>carries</c> or <c>own</c>). p.21 says
+    /// nothing about the last, so it is required rather than defaulted. Both forms then hold the
+    /// lower of their two Resolve figures, p.21's one pool.
+    /// </summary>
+    private bool TryReadAlternateForm(
+        JsonNode node, int position, CombatantKind rung, Combatant now, double size, bool invisible,
+        bool hardTarget, bool ready, out Combatant combatant, out JsonObject problem)
+    {
+        combatant = now;
+        problem = new JsonObject();
+
+        const string Shape =
+            " Pass {\"character\": <the other form's sheet>, \"swap\": {\"on_page\": N} or "
+            + "{\"at_health\": H} or both, \"health\": \"carries\" or \"own\"}.";
+
+        if (node is not JsonObject other || other["character"] is not { } character)
+        {
+            problem = Problem("BAD_ALTERNATE_FORM",
+                $"Combatant {position}'s \"alternate_form\" carries no \"character\"." + Shape);
+            return false;
+        }
+
+        var swap = other["swap"] as JsonObject;
+        var onPage = swap is null ? null : Number(swap, "on_page");
+        var atHealth = swap is null ? null : Number(swap, "at_health");
+
+        if (onPage is null && atHealth is null)
+        {
+            problem = Problem("BAD_ALTERNATE_FORM",
+                $"Combatant {position}'s \"alternate_form\" says nothing about when the change comes. "
+                + "p.21 leaves it to the GM, and this engine does not choose for them." + Shape);
+            return false;
+        }
+
+        var health = Text(other, "health").Trim().ToLowerInvariant();
+
+        if (health is not ("carries" or "own"))
+        {
+            problem = Problem("BAD_ALTERNATE_FORM",
+                $"Combatant {position}'s \"alternate_form\" has a health of '{health}'. p.21 does not "
+                + "say whether damage taken follows a character into another form, so the setup has "
+                + "to: \"carries\" or \"own\"." + Shape);
+            return false;
+        }
+
+        if (!TryReadSheet(character, position, out var sheet, out problem)) return false;
+        if (!TryReadTier(sheet, position, out _, out problem)) return false;
+
+        var form = CombatantFactory.From(
+            sheet, _rules, _derived, _play, rung, now.Id, now.Side, size, invisible, hardTarget, ready);
+
+        var (shared, formShared) = Encounter.SharingResolve(now, form);
+
+        combatant = shared.WithFormSwap(new FormSwap(
+            formShared, onPage, atHealth, string.Equals(health, "carries", StringComparison.Ordinal)));
+
+        return true;
     }
 
     /// <summary>
@@ -2343,7 +2415,8 @@ public sealed class PlayTools
     public static IReadOnlyList<string> IntentKinds { get; } =
     [
         "attack", "move", "hold", "grapple", "toss", "break_free",
-        "spend_resolve", "spend_adversity", "spend_luck", "stabilise", "end_turn", "end_page"
+        "spend_resolve", "spend_adversity", "spend_luck", "animate", "swap_form", "stabilise",
+        "end_turn", "end_page"
     ];
 
     private static bool TryReadIntent(JsonElement intent, out Intent read, out JsonObject problem)
@@ -2483,6 +2556,17 @@ public sealed class PlayTools
                 // Ch.2 p.33: dice out of the actor's Luck, on the roll on the table. "dice" is how
                 // many; "oppose" takes the page's second use, rolled against the other side.
                 read = new SpendLuck(actor, Number(entry, "dice") ?? 1, Flag(entry, "oppose"));
+                return true;
+
+            case "animate":
+                // Ch.2 p.22: "count" things at once, and which Ability is the one at the Power's rank.
+                read = new Animate(
+                    actor, Number(entry, "count") ?? 1,
+                    Text(entry, "full_rank_trait") is { Length: > 0 } full ? full.Trim() : "might");
+                return true;
+
+            case "swap_form":
+                read = new SwapForm(actor);
                 return true;
 
             case "stabilise":
@@ -2631,6 +2715,8 @@ public sealed class PlayTools
                     ["minions_left"]       = c.Kind == CombatantKind.MinionGroup ? c.GroupSize : null,
                     ["resolve"]            = c.HoldsResolve ? c.Resolve : null,
                     ["luck"]               = c.Luck > 0 ? c.Luck : null,
+                    ["animated_by"]        = c.Summoner,
+                    ["other_form"]         = c.PendingSwap?.Form.Name,
                     ["dying"]              = c.Dying,
                     ["defeated_by_effect"] = c.DefeatedByEffect,
                     ["flaw_suppressed"]    = c.SuppressedFlaw,

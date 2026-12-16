@@ -504,3 +504,24 @@ public sealed record EndTurn(string Actor) : Intent(Actor);
 /// and anybody still holding an action loses it.
 /// </summary>
 public sealed record EndPage(string Actor) : Intent(Actor);
+
+/// <summary>
+/// Ch.2 p.22's Animation: bringing <paramref name="Count"/> things to life to fight beside the
+/// actor. Each is a combatant of its own on the actor's side, from the next page.
+/// </summary>
+/// <param name="Actor">Who animates. They need the Animation Power.</param>
+/// <param name="Count">
+/// How many at once. Each past the first costs a die of the Power's rank for all of them (p.22).
+/// </param>
+/// <param name="FullRankTrait">
+/// Which of the three Abilities — agility, might or toughness — shares the Power's rank; the other
+/// two have half. p.22 leaves it to the animator, case by case.
+/// </param>
+public sealed record Animate(string Actor, int Count = 1, string FullRankTrait = "might") : Intent(Actor);
+
+/// <summary>
+/// Ch.2 p.21's Alternate Form: the actor changes into the other form their setup gave them
+/// (<see cref="Combatant.PendingSwap"/>). Taking it uses no action.
+/// </summary>
+/// <param name="Actor">Who changes.</param>
+public sealed record SwapForm(string Actor) : Intent(Actor);

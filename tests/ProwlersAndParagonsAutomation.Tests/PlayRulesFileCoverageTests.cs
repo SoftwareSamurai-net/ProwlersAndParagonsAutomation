@@ -104,7 +104,7 @@ public sealed class PlayRulesFileCoverageTests
         Assert.Equal(28, play.Resolve.Entries.Count);
         Assert.Equal(7, play.Equipment.Entries.Count);
         Assert.Equal(27, play.Environment.Entries.Count);
-        Assert.Equal(4, play.PowerEffects.Entries.Count);
+        Assert.Equal(6, play.PowerEffects.Entries.Count);
 
         foreach (var header in new[]
                  {

@@ -89,6 +89,7 @@ as in scope. **Nothing here is a defect.**
 - [ ] **[47](#47-more-than-one-action-in-a-turn)** — p.73's multiple actions in the play engine: declared up front, −2d per extra action on each, never the same target twice in a page. Recorded 2026-11-29, not started; the first step is to confirm that the engine already allows a second unpenalised attack
 - [x] **[48](#48-an-npc-designed-to-the-whole-budget)** — `npc/` and `dotnet run -- npc --from request.json`: a Foe's or a hero's whole sheet from a small, setting-free request (Foe or hero, a tier or `god`, a seed, the Powers and Talents to lean on), every point of the tier spent, every step priced and judged by the engine; now also the MCP server's ninth tool `design_npc`, a `/campaign/npc` page in `web/`, and `data/rules/npc_extras.json` with Chapter 8's six Extras and the Super Mook rule as a stat-block kind (`extra`/`mook`) alongside the budgeted one. Built 2026-12-10 for the Blood and Justice vault's census NPCs; the MCP tool, web page and Extras followed the same day. Verified: the budget check and the Ability steps each went red under mutation, and so did a civilian's printed Edge, an unmapped Extras field, the MCP tool's own coverage entry, the Super Mook's rounding direction, a request field this repository does not name, the web page's weak-Ability wiring, and its save call
 - [x] **[49](#49-a-considered-play-style-and-the-pools-on-both-sides-of-the-roll)** — the play engine's fifth style, `considered`: every legal attack scored on the exact odds of the pools the engine itself would throw (`Encounter.Preview`), Stun, Ensnare and Mind Control declared as effects and doing what their Ch.2 pages say, Luck (Ch.2 p.33) as a pool and the `spend_luck` intent, p.84's dice and reroll bought on the **defence** roll, and the run loop asking both sides of the roll (`IPolicy.Respond`). Built 2026-12-16 for the Blood and Justice vault's Mister Meanwhile fights. Verified: every new guard went red under mutation (see the item). Animation and Alternate Form are a second slice, not in this one
+- [x] **[50](#50-animation-and-alternate-form-in-a-fight)** — Ch.2's Animation brings fighters into a fight mid-way (`animate`), and Alternate Form changes a combatant into their other form when the fight's setup says (`alternate_form`, `swap_form`). `considered` weighs an animation against an attack. Built 2026-12-16 for the Blood and Justice vault's Mister Meanwhile (Animation 12) and Gemini (Moth and Ladybird). Verified: every new guard went red under mutation
 - [x] **The approval diff reads part by part, and says when it was sent**, on the owner's report of 2026-09-30: a Power's row printed its whole line twice around an arrow, and a request carried no date. `DiffRow.Parts` marks each part of a row as kept, gone, new or changed and `DiffRows` draws it so on every screen that draws a diff; the roster row and the diff carry the sent and approved times the server was already sending. Verified: pairing switched off, the whole line drawn again, and the dates hidden each went red under mutation
 - [x] **[1](#1-close-the-last-three-heroes)** — **closed by the owner's ruling of 2026-09-23**: the three Heroes still 1 HP out (Scáthach +1, Shadow +1, Vigilant −1) are dropped as a target. The rules here are adapted, so the smallest distance to fitting is taken as correct and no further investigation is owed. Shadow's and Vigilant's custom gear features stay untranscribed, because adding them would move both further out. The residual guard stays at 1
 - [x] **[10](#10-driving-the-assembled-app--stage-one-is-built-stage-two-is-only-a-decision-about-effort) stage two** — the signed-in half of the driver, and `kill_tree` proved directly. Verified by the orchestrator 2026-09-05: nine checks green, nine twins red on the kind each declares, both drivers, no process left behind. **CI run 33949251306 then proved the Linux leak for real** — the port holder survived outside the tree — and the cause is recorded in the entry; the fix's Linux verdict was given by run 33960793977: all seven kill-tree checks green on `ubuntu-latest`, the real wrangler tree included, and no "still listening" warning anywhere in the job
@@ -3069,10 +3070,33 @@ nothing. One pull request, four parts:
   which `RunToEnd` asks of the target and the actor in turn until both let the roll stand. The four
   earlier styles answer nothing, so their figures are unchanged.
 
-**Not in this slice, and the follow-ups it found:** Animation as fighters joining mid-fight and a
-GM-timed Alternate Form swap (a second pull request); `CombatantFactory` defends with p.75's common
+**Not in this slice, and the follow-ups it found:** Animation and Alternate Form, which are
+[item 50](#50-animation-and-alternate-form-in-a-fight); `CombatantFactory` defends with p.75's common
 traits only, so Deflection and Evasion never defend; Drain resolves as damage; the earlier styles
 swing their best-ranked trait on the Unarmed row, lethal; Ch.2's per-Power resisting traits are not
 applied over p.75's row; `break_free` reads its threshold as a fixed count where p.76's example has
 the source roll; a purchase on a roll after the target's instant recovery is decided from before the
 recovery, which `considered` avoids by letting such a roll stand.
+
+### 50. Animation and Alternate Form in a fight
+
+**Asked 2026-12-16, with item 49.** Mister Meanwhile's Animation 12 and Gemini's two forms were
+the two parts of those fights that no run could show.
+
+- **`power_effects.json` gains `animation` (p.22) and `alternate_form` (p.21)**, with the same
+  guards as the four before them.
+- **`Animate`** adds Extras on the animator's side. Each has Agility, Might and Toughness: one at
+  the Power's rank less a die per object past the first, the other two at half. Health and Edge
+  come from the character rules' formulas, and there is no Resolve. They act from the next page.
+  Once their maker is down they take no turns and no longer keep their side in the fight. While
+  their maker is stunned or mind-controlled they take no action. Stun and Mind Control ("living")
+  are refused on them. Not
+  applied: their reasonable Powers, the Structure limit, and dismissing them. A second animation
+  while the first are standing is refused.
+- **`SwapForm` and `FormSwap`.** The setup gives the other form's sheet, a page and/or a Health
+  figure, and whether damage carries over. p.21 is silent on that, so the setup has to say.
+  `RunToEnd` makes the change as that combatant's turn starts, and it takes no action. Both forms
+  hold the lower Resolve.
+- **`considered`** weighs one to four beings, each Ability at full rank in turn, by what their best
+  attacks would take off the other side over three pages. A Hero's beings never spend the GM's
+  Adversity.

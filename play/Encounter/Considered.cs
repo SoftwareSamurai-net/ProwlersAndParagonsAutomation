@@ -35,6 +35,13 @@ namespace ProwlersAndParagonsAutomation.Play.Encounter;
 ///   <item>The best score is the choice. <see cref="StylePolicy.Targeting"/> only breaks ties.</item>
 /// </list>
 ///
+/// <para><b>Animation (Ch.2 p.22).</b> A character with the Power weighs bringing one to four
+/// beings to life — each of the three Abilities in turn at the full rank — against attacking. The
+/// beings are made on the engine and scored as what their best attacks would take off the other
+/// side over the next <see cref="MostDeniedPages"/> pages; they join from the next page, so an
+/// animation pays only where those pages are worth more than a blow now. Never twice while the
+/// first are standing, which the engine refuses anyway.</para>
+///
 /// <para><b>Under an effect.</b> Whatever the engine would refuse is not an option, so an ensnared
 /// character with a Mental Power still attacks with it, and one with nothing left tries to break
 /// free, rolling the defence the Power's own page names against the source's rank (p.76).</para>
@@ -104,7 +111,7 @@ public sealed class Considered : StylePolicy
         var judge = JudgeFor(state);
         var ranked = TieOrder(state, actor, [.. Enemies(state, actor)]);
 
-        Attack? best = null;
+        Intent? best = null;
         var bestScore = double.NegativeInfinity;
 
         foreach (var enemy in ranked)
@@ -130,6 +137,17 @@ public sealed class Considered : StylePolicy
                         }
                     }
                 }
+            }
+        }
+
+        foreach (var animate in Animations(state, actor))
+        {
+            var score = AnimationScore(state, actor, animate);
+
+            if (score > bestScore + 1e-9)
+            {
+                best = animate;
+                bestScore = score;
             }
         }
 
@@ -201,6 +219,59 @@ public sealed class Considered : StylePolicy
                     actor.Id, target.Id, "agility", DamageKind.Lethal, AttackType.RangedWeapon, Item: held.Name);
             }
         }
+    }
+
+    /// <summary>Most beings one animation considers: each costs every one of them a die.</summary>
+    private const int MostAnimated = 4;
+
+    /// <summary>
+    /// Every animation open to this actor (Ch.2 p.22): one to <see cref="MostAnimated"/> beings at
+    /// once, each with any of its three Abilities at the full rank — none where the actor has no
+    /// Animation or already has beings standing.
+    /// </summary>
+    private IEnumerable<Animate> Animations(EncounterState state, Combatant actor)
+    {
+        var rank = actor.Rank("animation");
+        if (rank < 1) return [];
+
+        var floor = Play.GetCombat("damage").Damage!.DefeatedAtHealth;
+
+        if (state.Combatants.Values.Any(c =>
+                string.Equals(c.Summoner, actor.Id, StringComparison.Ordinal) && !c.Defeated(floor)))
+        {
+            return [];
+        }
+
+        var abilities = Play.GetPowerEffect("animation").Animation!.Abilities
+            .Select(a => a.ToLowerInvariant())
+            .ToList();
+
+        return Enumerable.Range(1, Math.Min(rank, MostAnimated))
+            .SelectMany(count => abilities.Select(full => new Animate(actor.Id, count, full)));
+    }
+
+    /// <summary>
+    /// What an animation is worth: the beings it would make, stepped into being on the engine,
+    /// each throwing its best attack at the other side for <see cref="MostDeniedPages"/> pages —
+    /// the horizon a special effect's denial is credited over. What the beings soak up by being
+    /// targets is not scored.
+    /// </summary>
+    private double AnimationScore(EncounterState state, Combatant actor, Animate animate)
+    {
+        var turn = state.TurnOrder.ToList().IndexOf(actor.Id);
+        if (turn < 0) return double.NegativeInfinity;
+
+        var after = JudgeFor(state).Step(state with { TurnIndex = turn }, animate).State;
+        var made = after.Combatants.Values.Where(c => !state.Combatants.ContainsKey(c.Id)).ToList();
+
+        if (made.Count == 0 || Enemies(state, actor) is not [var enemy, ..])
+            return double.NegativeInfinity;
+
+        // They join the order as the next page begins; for the question "what would they throw",
+        // they are given a turn now.
+        var acting = after with { TurnOrder = [.. after.TurnOrder, .. made.Select(b => b.Id)] };
+
+        return made.Sum(b => BestThreatOnSide(acting, b, enemy.Side, physicalOnly: false)) * MostDeniedPages;
     }
 
     /// <summary>p.76's sources of a special effect, by Power id, with the name each is printed under.</summary>

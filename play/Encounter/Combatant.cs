@@ -187,6 +187,7 @@ public sealed class Combatant
         MentalPowers = from.MentalPowers;
         AreaPowers = from.AreaPowers;
         Summoner = from.Summoner;
+        PendingSwap = from.PendingSwap;
     }
 
     /// <summary>The side the book's own fights are written from: the player characters'.</summary>
@@ -523,6 +524,57 @@ public sealed class Combatant
     /// null for everybody else.
     /// </summary>
     public string? Summoner { get; private init; }
+
+    /// <summary>
+    /// The other form this combatant will change into when the GM's moment comes — Ch.2 p.21's
+    /// Alternate Form, timed by the fight's setup rather than chosen by a policy. Null for
+    /// everybody without one, and for a combatant who has already changed.
+    /// </summary>
+    public FormSwap? PendingSwap { get; private init; }
+
+    /// <summary>This combatant, set to change into another form when <paramref name="swap"/> says.</summary>
+    public Combatant WithFormSwap(FormSwap swap)
+    {
+        ArgumentNullException.ThrowIfNull(swap);
+        return new Combatant(this) { PendingSwap = swap };
+    }
+
+    /// <summary>
+    /// This combatant changed into <paramref name="form"/>: the other form's sheet, under this
+    /// combatant's id and side.
+    ///
+    /// <para><b>What carries over is what p.21 or the scene makes one thing.</b> Resolve, because
+    /// p.21 gives every form one pool; the instant recoveries used, because p.76 counts them per
+    /// scene per character; and the item in hand, which the body that changed is still holding.
+    /// Health carries over as damage taken where <paramref name="damageCarries"/> says so, and
+    /// otherwise the form comes in on its own pool, which nothing in this fight has touched. Every
+    /// other figure is the form's own.</para>
+    /// </summary>
+    public Combatant SwappedInto(Combatant form, bool damageCarries)
+    {
+        ArgumentNullException.ThrowIfNull(form);
+
+        var taken = FullHealth - CurrentHealth;
+
+        return new Combatant(form)
+        {
+            Id = Id,
+            Side = Side,
+            Resolve = Resolve,
+            CurrentHealth = damageCarries ? form.FullHealth - taken : form.CurrentHealth,
+            InstantRecoveriesUsed = InstantRecoveriesUsed,
+            Holding = Holding,
+            Summoner = Summoner,
+            PendingSwap = null
+        };
+    }
+
+    /// <summary>This combatant holding <paramref name="resolve"/> Resolve — p.21's one shared pool.</summary>
+    public Combatant WithResolve(int resolve)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(resolve);
+        return new Combatant(this) { Resolve = resolve };
+    }
 
     /// <summary>Whether this combatant holds Resolve at all — true for a Hero and nobody else.</summary>
     public bool HoldsResolve => Kind == CombatantKind.Hero;
@@ -873,5 +925,26 @@ public sealed class Combatant
             size, invisible, hardTarget, ready, consciousAtZeroOrLess: false,
             powers ?? EmptyPowers, rangedPowers ?? EmptyPowers, attackPowers ?? EmptyPowers,
             holding: null);
+    }
+}
+
+/// <summary>
+/// When a combatant changes into their other form (Ch.2 p.21's Alternate Form), as the GM set the
+/// fight up: on a given page, once their Health has fallen to a figure, or the first of the two.
+/// </summary>
+/// <param name="Form">The other form, built from its own sheet.</param>
+/// <param name="OnPage">The page whose turn of theirs they change at, or null.</param>
+/// <param name="AtHealth">The Health at or below which they change at their next turn, or null.</param>
+/// <param name="DamageCarries">
+/// Whether the damage already taken comes with them into the new form, or the form arrives on its
+/// own untouched pool. p.21 does not say, so the fight's setup has to.
+/// </param>
+public sealed record FormSwap(Combatant Form, int? OnPage, int? AtHealth, bool DamageCarries)
+{
+    /// <summary>Whether the moment has come for <paramref name="now"/> on <paramref name="page"/>.</summary>
+    public bool IsDue(Combatant now, int page)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        return (OnPage is { } at && page >= at) || (AtHealth is { } health && now.CurrentHealth <= health);
     }
 }

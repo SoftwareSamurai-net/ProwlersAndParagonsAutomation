@@ -43,7 +43,36 @@ public sealed record PowerEffectConditionModel(
     IReadOnlyList<string> ResistedBy,
     string? AlsoResistedBy);
 
-/// <summary>One entry of <c>power_effects.json</c> — Chapter 2, pp.28–42.</summary>
+/// <summary>p.22's Animation: what a being brought to life has, and what it does.</summary>
+/// <param name="Abilities">The three Abilities an animated being has, by their printed names.</param>
+/// <param name="Powers">The page's clause for its Powers — a GM's call, transcribed and not applied.</param>
+/// <param name="TraitsAtFullRank">How many of its Traits share the Power's rank: one.</param>
+/// <param name="OtherTraitsRank">What the rest are: half the Animation rank.</param>
+/// <param name="FullRankTraitChosen">When the animator picks which Trait is the full-rank one.</param>
+/// <param name="Lacks">What it has none of: a mind.</param>
+/// <param name="ActsOnly">What it acts on: its maker's mental commands.</param>
+/// <param name="Lasts">How long it lasts.</param>
+/// <param name="RankLostPerExtraObjectDice">Dice off the Power's rank for each object past the first.</param>
+/// <param name="StructureLimit">What an object's Structure may not exceed — transcribed, not applied.</param>
+public sealed record PowerEffectAnimationModel(
+    IReadOnlyList<string> Abilities,
+    string Powers,
+    int TraitsAtFullRank,
+    string OtherTraitsRank,
+    string FullRankTraitChosen,
+    string Lacks,
+    string ActsOnly,
+    string Lasts,
+    int RankLostPerExtraObjectDice,
+    string StructureLimit);
+
+/// <summary>p.21's Alternate Form: what a character's forms are, and the one thing they share.</summary>
+/// <param name="FormCreatedAs">How each form is built: as a separate Hero.</param>
+/// <param name="ResolvePools">How many pools of Resolve a character has across every form: one.</param>
+/// <param name="ResolveIs">How big it is: the lowest any form would have.</param>
+public sealed record PowerEffectAlternateFormModel(string FormCreatedAs, int ResolvePools, string ResolveIs);
+
+/// <summary>One entry of <c>power_effects.json</c> — Chapter 2, pp.21–42.</summary>
 public sealed record PowerEffectEntry(
     string Id,
     string Name,
@@ -55,4 +84,6 @@ public sealed record PowerEffectEntry(
     IReadOnlyList<string>? CorroboratedBy,
     string? Ambiguity,
     PowerEffectLuckModel? Luck,
-    PowerEffectConditionModel? Condition);
+    PowerEffectConditionModel? Condition,
+    PowerEffectAnimationModel? Animation,
+    PowerEffectAlternateFormModel? AlternateForm);

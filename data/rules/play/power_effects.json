@@ -1,9 +1,9 @@
 {
   "header": {
-    "what_this_is": "Four Chapter 2 Power descriptions read for what they do once a fight is under way, pp.28-42: Luck's pool of dice and the two ways it is spent on a roll, and what Ensnare, Mind Control and Stun stop a target doing while their special effect lasts. Chapter 4's special_effects entry (p.76) names those three as the sources of a special effect and says how long one lasts; it never says what one does, and only the Power's own page does. A play rule that a fight needs and only Chapter 2 prints has to be here or nowhere, for the reason equipment.json is here.",
+    "what_this_is": "Six Chapter 2 Power descriptions read for what they do once a fight is under way, pp.21-42: what Alternate Form shares between a character's forms, what Animation brings into a fight, Luck's pool of dice and the two ways it is spent on a roll, and what Ensnare, Mind Control and Stun stop a target doing while their special effect lasts. Chapter 4's special_effects entry (p.76) names those three as the sources of a special effect and says how long one lasts; it never says what one does, and only the Power's own page does. A play rule that a fight needs and only Chapter 2 prints has to be here or nowhere, for the reason equipment.json is here.",
     "placement_note": "Every csproj copies data\\rules\\*.json non-recursively, so a file one level down reaches no host. Nothing in data/rules/play/ is served to a browser, published with the MCP server, or read by engine/. See docs/guide/play-rules.md.",
-    "not_logic": "Data only. play/ reads Luck's pool and its per-die rate to add or oppose dice on a challenge roll, and reads each condition's entry to refuse the actions it takes away and to cite the page; nothing here decides what a character costs, and engine/ never reads this file. resisted_by and also_resisted_by are transcribed and not applied: the engine answers a special-effect attack with the defence its Chapter 4 attack row names.",
-    "deliberately_omitted": "Only four Powers of the hundred and forty-one, and only the sentences that say what each does in play. What every Power costs, its range and its duration line are the character rules' and live in powers.json, which play/ may not read. The Pros and Cons are not here: Luck's Control (spending on someone else, any time) and Unbelievable (lucky breaks bought with Luck dice), Ensnare's Line and Immobilize, Mind Control's Hypnosis, Pheromones and implanted suggestions, and Stun's EMP all change what the Power does and nothing in play/ applies them. Stun's option to be resisted with Willpower instead of Toughness is not transcribed for the same reason. The other Powers that put conditions on a target (Blind, Drain and the rest) are not here because Chapter 4 does not name them as special effects.",
+    "not_logic": "Data only. play/ reads Alternate Form's entry to give a character's forms one pool of Resolve, reads Animation's entry to build the beings it brings to life, reads Luck's pool and its per-die rate to add or oppose dice on a challenge roll, and reads each condition's entry to refuse the actions it takes away and to cite the page; nothing here decides what a character costs, and engine/ never reads this file. resisted_by and also_resisted_by are transcribed and not applied: the engine answers a special-effect attack with the defence its Chapter 4 attack row names.",
+    "deliberately_omitted": "Only six Powers of the hundred and forty-one, and only the sentences that say what each does in play. What every Power costs, its range and its duration line are the character rules' and live in powers.json, which play/ may not read. Alternate Form's power-level cost and its Independent Forms Con are the character rules'. Animation's Structure limit and the Powers an animated being should reasonably have are transcribed and not applied: a simulated fight has no objects to measure and no GM to decide what a statue can do. The Pros and Cons are not here: Luck's Control (spending on someone else, any time) and Unbelievable (lucky breaks bought with Luck dice), Ensnare's Line and Immobilize, Mind Control's Hypnosis, Pheromones and implanted suggestions, and Stun's EMP all change what the Power does and nothing in play/ applies them. Stun's option to be resisted with Willpower instead of Toughness is not transcribed for the same reason. The other Powers that put conditions on a target (Blind, Drain and the rest) are not here because Chapter 4 does not name them as special effects.",
     "verified_fields_closed_list": [
       "trigger",
       "roll",
@@ -16,6 +16,54 @@
     "source_ref": "Ultimate Edition, Ch.2 Characters, pp.13-65"
   },
   "entries": [
+    {
+      "id": "alternate_form",
+      "name": "Alternate Form",
+      "kind": "formula",
+      "printed_under": "ALTERNATE FORM",
+      "alternate_form": {
+        "form_created_as": "a separate Hero",
+        "resolve_pools": 1,
+        "resolve_is": "the lowest Resolve among your various forms"
+      },
+      "description": "A character who can become somebody else: each form is built as a Hero in its own right, with its own Abilities, Talents and Powers, but however many forms there are the character has a single Resolve pool, as small as the smallest any form would have alone.",
+      "verified_fields": [
+        "effect",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.21",
+      "ambiguity": "The page says how a form is built and how Resolve is shared, and nothing about changing during a fight: not what it costs, not when, and not what becomes of the damage taken. play/ changes form when the fight's setup says (a page, or a Health figure), takes no action for it, and carries damage over or not as the setup says - see Encounter.Animation.cs. Luck and every other pool belong to the form that bought them."
+    },
+    {
+      "id": "animation",
+      "name": "Animation",
+      "kind": "formula",
+      "printed_under": "ANIMATION",
+      "animation": {
+        "abilities": [
+          "Agility",
+          "Might",
+          "Toughness"
+        ],
+        "powers": "whatever Powers they should reasonably possess",
+        "traits_at_full_rank": 1,
+        "other_traits_rank": "half your Animation rank",
+        "full_rank_trait_chosen": "on a case-by-case basis",
+        "lacks": "mental faculties",
+        "acts_only": "in response to your mental commands",
+        "lasts": "until the end of the scene or until you dismiss them",
+        "rank_lost_per_extra_object_dice": 1,
+        "structure_limit": "your Power rank"
+      },
+      "description": "Brings a picture or a thing to life as a creature that fights beside its maker. It has three Abilities - Agility, Might and Toughness - one of them as strong as the Power and the other two half as strong, and no mind of its own: it does only what its maker orders. Bringing several to life at once costs a die of the Power for each one past the first.",
+      "verified_fields": [
+        "effect",
+        "duration",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.22",
+      "ambiguity": "The page gives an animated being three Abilities and no Health, Edge or Resolve. play/ derives Health and Edge from those three by the character rules (Perception and Intellect absent, so Edge is its Agility), gives it no Resolve, and lets it act from the page after it is made, since the order of action is set as a page begins. 'Act only in response to your mental commands' is read as: once its maker is defeated it takes no turns, and its side is down when everyone else on it is."
+    },
     {
       "id": "luck",
       "name": "Luck",

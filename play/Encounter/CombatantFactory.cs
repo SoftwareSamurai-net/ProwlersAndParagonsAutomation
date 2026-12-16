@@ -305,7 +305,7 @@ public static class CombatantFactory
     /// with no Force Field does not carry a defence of zero into
     /// <c>defense_chosen: "normally the one with the greatest rank"</c>.</para>
     /// </summary>
-    private static List<string> DefencesAvailableTo(
+    internal static List<string> DefencesAvailableTo(
         Dictionary<string, int> traits, PlayRulesRepository play)
     {
         var defenses = play.GetCombat("active_and_passive_defenses").Defenses!;

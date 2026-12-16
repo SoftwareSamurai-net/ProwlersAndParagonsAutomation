@@ -91,6 +91,26 @@ own side, as more dice; or, with `"oppose": true`, rolled separately with their 
 the other side's roll, never below none. Like Resolve it takes no action. The Control Pro (Luck on
 somebody else) and the Unbelievable Pro (lucky breaks bought with Luck) are **not applied**.
 
+**Animation brings fighters in, and they are the animator's.** `animate` (Ch.2 p.22) takes
+`count` and `full_rank_trait` (`agility`, `might` or `toughness`; `might` if left out) and uses the
+actor's turn. Each being has those three Abilities, one at the Power's rank less a die for every
+object past the first and the other two at half that, Health and Edge by the character rules, and
+no Resolve. It is in the state with `animated_by` naming its maker, starts beside its maker, and
+acts from the next page. Once its maker is down it takes no turn and no longer keeps its side in
+the fight. While its maker is stunned or mind-controlled it takes no action. It is an object, so a
+Stun or Mind Control aimed at it is refused, because both pages say "living". Ensnare still binds
+it. A Hero's beings are not paid for out of the GM's Adversity. The Powers a being "should
+reasonably possess" and the Structure limit are **not applied**, and a second animation while the
+first are standing is refused.
+
+**Alternate Form is set up with the fight, because the GM times it.** A combatant may carry
+`alternate_form`: the other form's `character`, a `swap` with `on_page`, `at_health` or both (the
+first to come), and `health`, `carries` or `own`. p.21 does not say whether damage follows a
+character into another form, so `health` is required. Both forms hold the lower of their Resolve
+figures, which is p.21's one pool. In a run the change comes as that combatant's turn starts and
+takes no action. On a live fight send `swap_form`. The state names the waiting form as
+`other_form` until the change is made.
+
 **Either side of the roll may buy on it.** p.84's `extra_dice` and `reroll` are offered on "a
 challenge roll … once the dice are already down", and a defence roll is one (pp.73, 75): so the
 **target** of the attack on the table may buy dice or a reroll on their own defence — a Hero out of
@@ -229,7 +249,7 @@ every answer beside the figures.
 | `standard` | The default. Each side seizes the initiative when the other looks faster on Edge, and answers a point spent against it on the previous page with a reroll of its own. |
 | `min_max` | Both sides exploit the rules: dice priced against the shortfall, a reroll where the dice cannot reach, a seized initiative that moves the order, team attacks between adjacent allies, and all-out only where the counterattack could not put them down. |
 | `reckless` | All-out on every page and never a point spent on staying alive — not a way anybody plays, but the upper bound the other three sit under. |
-| `considered` | Every legal attack scored on the real odds against the defence the target would choose — each attack Power on its own row, Stun, Ensnare and Mind Control declared as the special effects they are, all-out priced by the counterattack it invites, an area attack where the Power was bought with Area/Burst — and Resolve, Adversity and Luck spent on **both** sides of the roll wherever they change the outcome: a miss into a hit, damage into a defeat, an effect stretched to a defeat, or on defence a hit into a miss. A defender the dice cannot save buys instant recovery. It is the only style that answers on the defence roll, and the only one that throws anything but its best-ranked Trait. |
+| `considered` | Every legal attack — and, for a character with Animation, bringing one to four beings to life — scored on the real odds against the defence the target would choose — each attack Power on its own row, Stun, Ensnare and Mind Control declared as the special effects they are, all-out priced by the counterattack it invites, an area attack where the Power was bought with Area/Burst — and Resolve, Adversity and Luck spent on **both** sides of the roll wherever they change the outcome: a miss into a hit, damage into a defeat, an effect stretched to a defeat, or on defence a hit into a miss. A defender the dice cannot save buys instant recovery. It is the only style that answers on the defence roll, and the only one that throws anything but its best-ranked Trait. |
 
 **`narrative` is refused by name, and that is a decision rather than a gap.** It means the Villain
 acting befitting their character, with their Flaws coming up — and a seed cannot fake it: **nothing

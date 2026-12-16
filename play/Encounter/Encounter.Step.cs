@@ -31,6 +31,8 @@ public sealed partial class Encounter
             SpendResolve spend => ResolveResolveSpend(state, spend, lines),
             SpendAdversity spend => ResolveAdversitySpend(state, spend, lines),
             SpendLuck luck => ResolveLuckSpend(state, luck, lines),
+            Animate animate => ResolveAnimate(state, animate, lines),
+            SwapForm swap => ResolveSwapForm(state, swap, lines),
             EndTurn => ResolveEndTurn(state, lines),
             EndPage => ResolveEndPage(state, lines),
             _ => RefuseUnknownIntent(state, intent, lines)
@@ -82,6 +84,7 @@ public sealed partial class Encounter
         if (OutOfTheFight(state, attack.Actor, "actor", lines)) return state;
         if (OutOfTheFight(state, attack.Target, "target", lines)) return state;
         if (ConditionForbids(state, attack.Actor, attack.Type != AttackType.MentalPower, lines)) return state;
+        if (NotALivingTarget(state, attack, lines)) return state;
         if (GrappleForbids(state, attack.Actor, null, lines)) return state;
 
         var actor = state[attack.Actor];
@@ -4747,7 +4750,8 @@ public sealed partial class Encounter
             .GroupBy(c => c.Side, StringComparer.Ordinal)
             .ToList();
 
-        return sides.Count > 1 && sides.Exists(side => side.All(c => c.Defeated(floor)));
+        return sides.Count > 1
+               && sides.Exists(side => side.All(c => c.Defeated(floor) || MakerIsDown(state.Combatants, c)));
     }
 
     // ── Shared ───────────────────────────────────────────────────────────────

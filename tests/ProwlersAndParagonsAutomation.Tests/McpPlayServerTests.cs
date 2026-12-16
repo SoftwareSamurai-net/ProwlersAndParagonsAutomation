@@ -879,6 +879,49 @@ public sealed class McpPlayServerTests
         });
 
     /// <summary>
+    /// <b>Ch.2 p.21's Alternate Form crosses the wire</b>: the other form's sheet, when it comes and
+    /// what happens to the damage, and <c>swap_form</c> to make the change on a live fight. Both
+    /// forms hold the lower Resolve (p.21's one pool), and <c>animate</c> reaches the engine too — a
+    /// Hero with no Animation is refused by the Power's own entry.
+    /// </summary>
+    [Fact]
+    public async Task AnAlternateFormAndAnAnimationCrossTheWire() =>
+        await WithClient(async client =>
+        {
+            var sides = TwoSides();
+            sides[0]!["alternate_form"] = new JsonObject
+            {
+                ["character"] = Sheet("hero", "hero", "the Other", "heroes", 4, 4)["character"]!.DeepClone(),
+                ["swap"] = new JsonObject { ["on_page"] = 3 },
+                ["health"] = "own"
+            };
+
+            var opened = await Open(client, sides);
+            Assert.True(opened["ok"]!.GetValue<bool>(), opened.ToJsonString());
+            var encounter = opened["encounter_id"]!.GetValue<string>();
+
+            async Task<JsonNode> Take(JsonObject intent) =>
+                await Call(client, "take_turn", new Dictionary<string, object?>
+                {
+                    ["encounterId"] = encounter,
+                    ["intent"] = intent
+                });
+
+            static JsonNode HeroIn(JsonNode turn) =>
+                turn["state"]!["combatants"]!.AsArray().Single(c =>
+                    string.Equals(c!["id"]!.GetValue<string>(), "hero", StringComparison.Ordinal))!;
+
+            var animated = await Take(new JsonObject { ["kind"] = "animate", ["actor"] = "hero", ["count"] = 2 });
+            Assert.Contains(animated["added"]!.AsArray(), l =>
+                string.Equals(l!["rule"]!.GetValue<string>(), "animation", StringComparison.Ordinal));
+            Assert.Equal("the Other", HeroIn(animated)["other_form"]!.GetValue<string>());
+
+            var changed = await Take(new JsonObject { ["kind"] = "swap_form", ["actor"] = "hero" });
+            Assert.Equal("the Other", HeroIn(changed)["name"]!.GetValue<string>());
+            Assert.Null(HeroIn(changed)["other_form"]);
+        });
+
+    /// <summary>
     /// <b>A combatant's <c>invisible</c> flag crosses the wire and costs whoever faces them.</b>
     ///
     /// <para>p.75 makes an invisible opponent equivalent to no visibility, so an attack on one in
@@ -2861,6 +2904,20 @@ public sealed class McpPlayServerTests
 
             ["NO_CHARACTER"] = new(client => Open(client, new JsonArray(
                 new JsonObject { ["kind"] = "hero", ["side"] = "heroes" }))),
+
+            // p.21 says nothing about damage across forms, so a setup that does not say either is
+            // refused rather than read one way.
+            ["BAD_ALTERNATE_FORM"] = new(client =>
+            {
+                var sides = TwoSides();
+                sides[0]!["alternate_form"] = new JsonObject
+                {
+                    ["character"] = Sheet("hero", "hero", "the Other", "heroes", 4, 4)["character"]!.DeepClone(),
+                    ["swap"] = new JsonObject { ["on_page"] = 2 }
+                };
+
+                return Open(client, sides);
+            }),
 
             ["CHARACTER_UNREADABLE"] = new(client => Open(client, new JsonArray(
                 new JsonObject
