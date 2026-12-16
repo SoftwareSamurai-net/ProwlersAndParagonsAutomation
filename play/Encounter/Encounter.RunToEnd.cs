@@ -92,10 +92,18 @@ public sealed partial class Encounter
                 continue;
             }
 
-            if (actor.Defeated(floor))
+            if (actor.Defeated(floor) || MakerIsDown(state.Combatants, actor))
             {
                 state = Step(state, new EndTurn(actor.Id)).State;
                 continue;
+            }
+
+            // Ch.2 p.21's Alternate Form, when the fight's setup says: the change comes as the turn
+            // starts and takes no action, so the new form takes the turn.
+            if (actor.PendingSwap is { } swap && swap.IsDue(actor, state.Page))
+            {
+                state = Step(state, new SwapForm(actor.Id)).State;
+                actor = state[actor.Id];
             }
 
             var before = state;

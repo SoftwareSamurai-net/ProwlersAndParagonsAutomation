@@ -361,6 +361,21 @@ public sealed record EncounterState
     public RangeBand RangeBetween(string a, string b) =>
         Ranges.TryGetValue(PairKey(a, b), out var band) ? band : RangeBand.Close;
 
+    /// <summary>
+    /// Whether <paramref name="combatant"/> is still in the fight: not defeated, and — for a being
+    /// Ch.2 p.22's Animation made — with a maker still standing to command it. The one test of
+    /// which side is still up, for the engine and for anything that reads a finished fight.
+    /// </summary>
+    public bool StillFighting(Combatant combatant, int defeatedAtHealth)
+    {
+        ArgumentNullException.ThrowIfNull(combatant);
+
+        if (combatant.Defeated(defeatedAtHealth)) return false;
+
+        return combatant.Summoner is not { } maker
+               || (Combatants.TryGetValue(maker, out var who) && !who.Defeated(defeatedAtHealth));
+    }
+
     /// <summary>This state with a combatant replaced.</summary>
     public EncounterState With(Combatant combatant)
     {

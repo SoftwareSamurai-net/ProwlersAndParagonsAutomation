@@ -64,6 +64,8 @@ public sealed partial class Encounter
     private bool ConditionForbids(
         EncounterState state, string actorId, bool physical, List<LedgerLine> lines)
     {
+        if (AwaitsOrders(state, actorId, lines)) return true;
+
         foreach (var effect in state.Effects.Where(e => string.Equals(e.Target, actorId, StringComparison.Ordinal)))
         {
             if (ConditionOf(effect.Name) is not { } condition) continue;
