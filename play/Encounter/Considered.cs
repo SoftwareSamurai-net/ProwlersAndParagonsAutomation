@@ -55,25 +55,36 @@ namespace ProwlersAndParagonsAutomation.Play.Encounter;
 /// gain beats what the points are worth. A defender put down — or put under an effect that would
 /// cost them turns or the fight — buys p.76's instant recovery once the dice cannot save them.</para>
 ///
-/// <para><b>Points are worth little, and that is the rules' doing.</b> p.83: Resolve does not carry
-/// over between issues, and an encounter here is the whole of its issue — a point still held when
-/// the fight ends was a point thrown away. So a point is valued at <see cref="PointValue"/> of a
-/// target's Health and a Luck die at <see cref="LuckDieValue"/>: enough that a die is not bought
-/// for nothing, little enough that any real change of outcome is worth it.</para>
+/// <para><b>Points are spent, not kept, and that is the rules' doing.</b> p.83: Resolve does not
+/// carry over between issues, and an encounter here is the whole of its issue — a point still held
+/// when the fight ends was a point thrown away, and the players at the table hold Resolve and look
+/// for every place to spend it. So a point is priced at only <see cref="PointValue"/> of a target's
+/// Health and a Luck die at <see cref="LuckDieValue"/>: a tie-break that stops a purchase that buys
+/// nothing, and no more. Any purchase that moves the expected outcome by more than that is made,
+/// and the GM's Adversity is spent on the NPCs the same way.</para>
 ///
-/// <para><b>What it does not do.</b> It never seizes the initiative, never uses an action on
-/// anything but an attack or breaking free, never asks for a team attack or a charge, and never
-/// opposes a roll with Luck rather than adding to its own (adding is never worth less). An attacker
-/// whose target has just bought an instant recovery lets the roll stand, because a purchase on it
-/// would be decided from before the recovery.</para>
+/// <para><b>Every other purchase a seeded run can reach.</b> It seizes the initiative (p.73) the
+/// first time an enemy still acts before it. It lures an attack it has dodged by enough into
+/// another enemy (p.79), when the attack is expected to do that enemy more than the turn the lure
+/// forgoes is worth. It buys back a fatal blow and stops a dying clock (p.79) where the table plays
+/// Fatal Damage. It buys p.76's instant recovery once the dice cannot save it, from a defeat or from
+/// any effect that takes a turn away.</para>
+///
+/// <para><b>What it does not buy.</b> Knockback (p.78), which throws a target across a room these
+/// fights do not draw; a team attack's sixes (p.79), because no seeded style coordinates a team
+/// attack; keeping hold (p.76), which reaches into the next scene; and Luck opposing a roll rather
+/// than added to its own (adding is never worth less). It never uses an action on anything but an
+/// attack, an animation or breaking free. An attacker whose target has just bought an instant
+/// recovery lets the roll stand, because a purchase on it would be decided from before the
+/// recovery.</para>
 /// </summary>
-public sealed class Considered : StylePolicy
+public class Considered : StylePolicy
 {
     /// <summary>What a point of Resolve or Adversity is worth, in shares of a target's Health.</summary>
-    public const double PointValue = 0.06;
+    public const double PointValue = 0.02;
 
     /// <summary>What a Luck die is worth, in the same units. The pool is a Power's whole rank.</summary>
-    public const double LuckDieValue = 0.03;
+    public const double LuckDieValue = 0.01;
 
     /// <summary>Most dice one purchase considers at once; more is never the cheapest way to a result.</summary>
     private const int MostDicePerPurchase = 6;
@@ -98,7 +109,8 @@ public sealed class Considered : StylePolicy
         "every legal attack scored on the real odds against the defence the target would choose - "
         + "each attack Power, special effects declared as effects, all-out priced by the "
         + "counterattack, area where bought - and Resolve, Adversity and Luck spent on both sides of "
-        + "the roll wherever they change the outcome";
+        + "the roll and on the initiative, a lure, a recovery or a fatal blow wherever a purchase "
+        + "helps at all, because a point kept is a point thrown away (p.83)";
 
     // ── Choosing ──────────────────────────────────────────────────────────
 
@@ -108,11 +120,37 @@ public sealed class Considered : StylePolicy
         ArgumentNullException.ThrowIfNull(state);
         ArgumentNullException.ThrowIfNull(actor);
 
-        var judge = JudgeFor(state);
-        var ranked = TieOrder(state, actor, [.. Enemies(state, actor)]);
-
         Intent? best = null;
         var bestScore = double.NegativeInfinity;
+
+        foreach (var (intent, score) in Options(state, actor))
+        {
+            if (score > bestScore + 1e-9)
+            {
+                best = intent;
+                bestScore = score;
+            }
+        }
+
+        return best ?? Fallback(state, actor);
+    }
+
+    /// <summary>What an actor with nothing legal to attack with does: break free, or hold.</summary>
+    protected Intent Fallback(EncounterState state, Combatant actor) =>
+        (Intent?)BreakFree(state, actor) ?? new Hold(actor.Id);
+
+    /// <summary>
+    /// Every action this style would consider, each with what it is expected to be worth: every
+    /// legal attack form at every enemy, all-out and area where open, and every animation. In the
+    /// order <see cref="Choose"/> breaks ties in, the first of equals winning.
+    /// </summary>
+    protected IEnumerable<(Intent Intent, double Score)> Options(EncounterState state, Combatant actor)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var judge = JudgeFor(state);
+        var ranked = TieOrder(state, actor, [.. Enemies(state, actor)]);
 
         foreach (var enemy in ranked)
         {
@@ -130,30 +168,14 @@ public sealed class Considered : StylePolicy
 
                         if (allOut) score -= AllOutPrice(state, actor, preview);
 
-                        if (score > bestScore + 1e-9)
-                        {
-                            best = attack;
-                            bestScore = score;
-                        }
+                        yield return (attack, score);
                     }
                 }
             }
         }
 
         foreach (var animate in Animations(state, actor))
-        {
-            var score = AnimationScore(state, actor, animate);
-
-            if (score > bestScore + 1e-9)
-            {
-                best = animate;
-                bestScore = score;
-            }
-        }
-
-        if (best is not null) return best;
-
-        return (Intent?)BreakFree(state, actor) ?? new Hold(actor.Id);
+            yield return (animate, AnimationScore(state, actor, animate));
     }
 
     /// <summary>Enemies in the order <see cref="StylePolicy.Targeting"/> would pick them, for ties.</summary>
@@ -256,7 +278,7 @@ public sealed class Considered : StylePolicy
     /// the horizon a special effect's denial is credited over. What the beings soak up by being
     /// targets is not scored.
     /// </summary>
-    private double AnimationScore(EncounterState state, Combatant actor, Animate animate)
+    protected double AnimationScore(EncounterState state, Combatant actor, Animate animate)
     {
         var turn = state.TurnOrder.ToList().IndexOf(actor.Id);
         if (turn < 0) return double.NegativeInfinity;
@@ -433,8 +455,40 @@ public sealed class Considered : StylePolicy
 
     // ── Spending ──────────────────────────────────────────────────────────
 
+    /// <summary>
+    /// Whether this combatant may spend out of <paramref name="pool"/> on <paramref name="use"/>.
+    /// Every purchase is open here; a theme narrows it (<see cref="Thematic"/>).
+    /// </summary>
+    protected virtual bool Allows(EncounterState state, Combatant who, SpendPool pool, SpendUse use) => true;
+
     /// <inheritdoc/>
-    public override Intent? AfterRoll(EncounterState state, Combatant actor) => Respond(state, actor);
+    public override Intent? AfterRoll(EncounterState state, Combatant actor)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(actor);
+
+        return Respond(state, actor) ?? Seize(state, actor);
+    }
+
+    /// <summary>
+    /// p.73's seizing the initiative, bought the first time an enemy still standing acts before
+    /// this combatant: one point for a place in front of them for the rest of the fight.
+    /// </summary>
+    private Intent? Seize(EncounterState state, Combatant actor)
+    {
+        if (state.Over || PoolFor(state, actor) < 1) return null;
+        if (!Allows(state, actor, SpendPool.Points, SpendUse.Initiative)) return null;
+        if (!SeizingWouldMove(state, actor)) return null;
+
+        var mine = state.TurnOrder.ToList().IndexOf(actor.Id);
+
+        var enemyFirst = state.TurnOrder.Take(mine).Any(id =>
+            state.Combatants.TryGetValue(id, out var other)
+            && !string.Equals(other.Side, actor.Side, StringComparison.Ordinal)
+            && state.StillFighting(other, 0));
+
+        return enemyFirst ? Buy(actor, ResolveSpend.SeizeInitiative) : null;
+    }
 
     /// <inheritdoc/>
     public override Intent? Respond(EncounterState state, Combatant combatant)
@@ -506,25 +560,119 @@ public sealed class Considered : StylePolicy
             }
         }
 
-        for (var k = 1; k <= Math.Min(combatant.Luck, MostDicePerPurchase); k++)
-            Consider(new SpendLuck(combatant.Id, k), AddDice(k), k * LuckDieValue);
+        var onRoll = attacking ? SpendUse.Attack : SpendUse.Defence;
+
+        if (Allows(state, combatant, SpendPool.Luck, onRoll))
+        {
+            for (var k = 1; k <= Math.Min(combatant.Luck, MostDicePerPurchase); k++)
+                Consider(new SpendLuck(combatant.Id, k), AddDice(k), k * LuckDieValue);
+        }
 
         var points = PoolFor(state, combatant);
 
-        for (var k = 1; k <= Math.Min(points, MostDicePerPurchase); k++)
-            Consider(Buy(combatant, ResolveSpend.ExtraDice, k), AddDice(k), k * PointValue);
+        if (Allows(state, combatant, SpendPool.Points, onRoll))
+        {
+            for (var k = 1; k <= Math.Min(points, MostDicePerPurchase); k++)
+                Consider(Buy(combatant, ResolveSpend.ExtraDice, k), AddDice(k), k * PointValue);
 
-        if (points >= 1 && (attacking ? last.AttackPool : last.DefencePool) >= 1)
-            Consider(Buy(combatant, ResolveSpend.Reroll), Reroll(), PointValue);
+            if (points >= 1 && (attacking ? last.AttackPool : last.DefencePool) >= 1)
+                Consider(Buy(combatant, ResolveSpend.Reroll), Reroll(), PointValue);
+        }
+
+        if (defending && points >= 1 && Allows(state, combatant, SpendPool.Points, SpendUse.Lure)
+            && Lure(state, combatant, attacker, last) is { } lure)
+        {
+            Consider(lure.Intent, lure.Gain, PointValue);
+        }
 
         if (choice is not null) return choice;
 
-        return defending ? Recover(state, combatant, last, points) : null;
+        if (!defending) return null;
+
+        if (Allows(state, combatant, SpendPool.Points, SpendUse.Recovery)
+            && (Rescue(state, combatant, points) ?? Recover(state, combatant, last, points)) is { } saved)
+        {
+            return saved;
+        }
+
+        return null;
+    }
+
+    /// <summary>
+    /// p.79's luring: an attack this combatant dodged by enough, sent into another of the
+    /// attacker's side standing behind them, who makes their own defence. Worth what that attack is
+    /// expected to do to them, less the next turn the buyer forgoes for it. Null where p.79's
+    /// conditions are not met or nobody is there to take it.
+    /// </summary>
+    private (Intent Intent, double Gain)? Lure(
+        EncounterState state, Combatant buyer, Combatant attacker, ResolvedAttack last)
+    {
+        var rule = Play.GetCombat("luring").Luring!;
+
+        if (last.Type == AttackType.MentalPower) return null;
+        if (rule.RequiresAnActiveDefense && !last.DefenceWasActive) return null;
+        if (last.DefenceSuccesses - last.AttackSuccesses < rule.DefenseMustExceedTheAttackRollBy) return null;
+
+        var judge = JudgeFor(state);
+        (Intent Intent, double Gain)? best = null;
+
+        foreach (var other in Enemies(state, buyer))
+        {
+            if (string.Equals(other.Id, attacker.Id, StringComparison.Ordinal)) continue;
+            if (!state.StillFighting(other, 0)) continue;
+
+            // Their defence against the same attack: previewed as if the attacker had aimed at them.
+            var aimed = new Attack(attacker.Id, other.Id, last.TraitId, last.Damage, last.Type,
+                Effect: last.Effect);
+
+            var turn = state.TurnOrder.ToList().IndexOf(attacker.Id);
+            if (turn < 0) continue;
+
+            if (judge.Preview(state with { TurnIndex = turn, LastAttack = null }, aimed) is not { } preview)
+                continue;
+
+            var stakes = StakesOf(state, attacker, other, last.Effect, area: false);
+            var defenceOdds = Odds(preview.DefencePool, state.Table.CheckingYourSwing);
+            var value = 0.0;
+
+            for (var d = 0; d < defenceOdds.Length; d++)
+                value += defenceOdds[d] * stakes.Value(last.AttackSuccesses - d);
+
+            var gain = value - BestThreatOnSide(state, buyer, attacker.Side, physicalOnly: false);
+
+            if (best is null || gain > best.Value.Gain)
+            {
+                var intent = buyer.HoldsResolve
+                    ? (Intent)new SpendResolve(buyer.Id, ResolveSpend.Luring, Target: other.Id)
+                    : new SpendAdversity(buyer.Id, AdversitySpend.AnythingResolveCan, 1,
+                        ResolveSpend.Luring, Target: other.Id);
+
+                best = (intent, gain);
+            }
+        }
+
+        return best;
+    }
+
+    /// <summary>
+    /// p.79's two Fatal Damage purchases, where the table plays it: a blow at or past the fatal
+    /// threshold bought back, or a dying clock stopped.
+    /// </summary>
+    private Intent? Rescue(EncounterState state, Combatant target, int points)
+    {
+        if (!state.Table.FatalDamage || target.Kind == CombatantKind.MinionGroup) return null;
+
+        var fatal = Play.GetGritty("gritty_fatal_damage").FatalDamage!;
+
+        if (target.CurrentHealth <= -target.FullHealth && points >= fatal.CostResolveToAvoid)
+            return Buy(target, ResolveSpend.AvoidFatalDamage);
+
+        return target.Dying && points >= 1 ? Buy(target, ResolveSpend.Stabilise) : null;
     }
 
     /// <summary>
     /// p.76's instant recovery for a defender the dice could not save: put down by this attack, or
-    /// put under an effect that would end the fight for them or cost them more than one turn.
+    /// put under an effect that would end the fight for them or cost them a turn.
     /// </summary>
     private Intent? Recover(EncounterState state, Combatant target, ResolvedAttack last, int points)
     {
@@ -542,7 +690,7 @@ public sealed class Considered : StylePolicy
                        string.Equals(e.Target, target.Id, StringComparison.Ordinal)
                        && string.Equals(e.Name, last.Effect, StringComparison.Ordinal)
                        && Encounter.ConditionReachOf(e.Name) is not null
-                       && e.RemainingPages >= 2);
+                       && e.RemainingPages >= 1);
 
         return down || held ? Buy(target, ResolveSpend.InstantRecovery) : null;
     }

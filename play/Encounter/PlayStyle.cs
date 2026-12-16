@@ -34,7 +34,20 @@ public enum PlayStyle
     /// Every legal option scored on the real odds, and every pool — Resolve, Adversity and Luck —
     /// spent on either side of the roll where it changes the outcome. See <see cref="Considered"/>.
     /// </summary>
-    Considered
+    Considered,
+
+    /// <summary>
+    /// Each combatant follows the theme the fight's setup writes for them — moves in order, each the
+    /// first time it is legal, and the pools they spend on — and plays <see cref="Considered"/>
+    /// wherever the theme is silent or nothing it names can be done.
+    /// </summary>
+    Thematic,
+
+    /// <summary>
+    /// <see cref="Thematic"/> while the GM's side is ahead, and <see cref="Considered"/> for the GM's
+    /// side once it is behind. The Heroes play to their themes throughout.
+    /// </summary>
+    Hybrid
 }
 
 /// <summary>

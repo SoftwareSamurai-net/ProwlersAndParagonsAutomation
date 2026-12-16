@@ -922,6 +922,44 @@ public sealed class McpPlayServerTests
         });
 
     /// <summary>
+    /// <b>A theme crosses the wire and the thematic style follows it.</b> Both sides' themes are to
+    /// hold, so under <c>thematic</c> nobody wins a fight; under <c>considered</c>, which reads no
+    /// theme, somebody does.
+    /// </summary>
+    [Fact]
+    public async Task AThemeCrossesTheWireAndTheThematicStyleFollowsIt() =>
+        await WithClient(async client =>
+        {
+            var sides = TwoSides();
+
+            foreach (var side in sides)
+            {
+                side!["theme"] = new JsonObject
+                {
+                    ["moves"] = new JsonArray(new JsonObject { ["do"] = "hold" }),
+                    ["spends"] = new JsonObject { ["luck"] = new JsonArray(), ["resolve"] = new JsonArray("defence") }
+                };
+            }
+
+            async Task<double> Wins(string style)
+            {
+                var answer = await Call(client, "run_encounters", new Dictionary<string, object?>
+                {
+                    ["combatants"] = sides.DeepClone(),
+                    ["runs"] = PlayTools.FewestRuns,
+                    ["style"] = style,
+                    ["maxPages"] = 3
+                });
+
+                Assert.True(answer["ok"]!.GetValue<bool>(), answer.ToJsonString());
+                return answer["by_side"]!.AsArray().Sum(s => s!["win_rate"]!.GetValue<double>());
+            }
+
+            Assert.Equal(0, await Wins("thematic"));
+            Assert.True(await Wins("considered") > 0);
+        });
+
+    /// <summary>
     /// <b>A combatant's <c>invisible</c> flag crosses the wire and costs whoever faces them.</b>
     ///
     /// <para>p.75 makes an invisible opponent equivalent to no visibility, so an attack on one in
@@ -2914,6 +2952,18 @@ public sealed class McpPlayServerTests
                 {
                     ["character"] = Sheet("hero", "hero", "the Other", "heroes", 4, 4)["character"]!.DeepClone(),
                     ["swap"] = new JsonObject { ["on_page"] = 2 }
+                };
+
+                return Open(client, sides);
+            }),
+
+            // A theme is the GM's word; one with a move nobody can read is refused, not half-followed.
+            ["BAD_THEME"] = new(client =>
+            {
+                var sides = TwoSides();
+                sides[0]!["theme"] = new JsonObject
+                {
+                    ["moves"] = new JsonArray(new JsonObject { ["do"] = "monologue" })
                 };
 
                 return Open(client, sides);

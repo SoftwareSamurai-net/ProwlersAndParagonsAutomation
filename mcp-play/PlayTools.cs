@@ -1982,6 +1982,12 @@ public sealed class PlayTools
 
             if (holding.Length > 0) combatant = combatant.Carrying(holding);
 
+            if (entry["theme"] is { } themeNode)
+            {
+                if (!TryReadTheme(themeNode, $"Combatant {position}'s", out var theme, out problem)) return false;
+                combatant = combatant.WithTheme(theme);
+            }
+
             if (entry["alternate_form"] is { } other
                 && !TryReadAlternateForm(other, position, rung, combatant, size, invisible, hardTarget, ready,
                     out combatant, out problem))
@@ -2060,11 +2066,166 @@ public sealed class PlayTools
         var form = CombatantFactory.From(
             sheet, _rules, _derived, _play, rung, now.Id, now.Side, size, invisible, hardTarget, ready);
 
+        if (other["theme"] is { } themeNode)
+        {
+            if (!TryReadTheme(themeNode, $"Combatant {position}'s other form's", out var theme, out problem))
+                return false;
+
+            form = form.WithTheme(theme);
+        }
+
         var (shared, formShared) = Encounter.SharingResolve(now, form);
 
         combatant = shared.WithFormSwap(new FormSwap(
             formShared, onPage, atHealth, string.Equals(health, "carries", StringComparison.Ordinal)));
 
+        return true;
+    }
+
+    /// <summary>
+    /// A combatant's theme, for the thematic and hybrid styles: the GM's word on how the character
+    /// fights. <c>moves</c> is an ordered list, each <c>{"do": "attack", "trait": id}</c>,
+    /// <c>{"do": "animate", "count": n, "full_rank_trait": ability}</c>, <c>{"do": "break_free"}</c> or
+    /// <c>{"do": "hold"}</c>, with <c>all_out</c>, <c>area</c>, <c>target</c>,
+    /// <c>unless_target_under</c>, <c>from_page</c> and <c>until_page</c> where they apply.
+    /// <c>spends</c> maps <c>luck</c> and <c>resolve</c> (Adversity for an NPC) to the uses spent on:
+    /// <c>attack</c>, <c>defence</c>, <c>recovery</c>, <c>initiative</c>, <c>lure</c>.
+    ///
+    /// <para><b>Anything misspelled is refused rather than ignored</b>: a theme that quietly lost a
+    /// move would be measured as the GM's and be something else.</para>
+    /// </summary>
+    private static bool TryReadTheme(JsonNode node, string whose, out Theme theme, out JsonObject problem)
+    {
+        theme = new Theme([]);
+        problem = new JsonObject();
+
+        const string Shape =
+            " Pass {\"moves\": [{\"do\": \"attack\", \"trait\": \"blast\"}, {\"do\": \"animate\", "
+            + "\"count\": 2}, ...], \"spends\": {\"luck\": [\"defence\"], \"resolve\": [\"attack\", "
+            + "\"defence\", \"recovery\", \"initiative\", \"lure\"]}}.";
+
+        string[] moveFields =
+            ["do", "trait", "all_out", "area", "target", "from_page", "until_page", "unless_target_under",
+             "count", "full_rank_trait"];
+
+        JsonObject Bad(string why) => Problem("BAD_THEME", $"{whose} \"theme\" {why}." + Shape);
+
+        if (node is not JsonObject body || body["moves"] is not JsonArray moves)
+        {
+            problem = Bad("has no \"moves\" list");
+            return false;
+        }
+
+        var unknown = body.Select(p => p.Key).Where(k => k is not ("moves" or "spends")).ToList();
+
+        if (unknown.Count > 0)
+        {
+            problem = Bad($"has {string.Join(", ", unknown)}, which is not part of a theme");
+            return false;
+        }
+
+        var read = new List<ThemeMove>();
+
+        foreach (var (item, index) in moves.Select((m, i) => (m, i + 1)))
+        {
+            if (item is not JsonObject move)
+            {
+                problem = Bad($"has a move {index} that is not an object");
+                return false;
+            }
+
+            var stray = move.Select(p => p.Key).Where(k => !moveFields.Contains(k)).ToList();
+
+            if (stray.Count > 0)
+            {
+                problem = Bad($"move {index} has {string.Join(", ", stray)}, which no move takes");
+                return false;
+            }
+
+            var action = Text(move, "do").Trim().ToLowerInvariant() switch
+            {
+                "attack" => ThemeAction.Attack,
+                "animate" => ThemeAction.Animate,
+                "break_free" => ThemeAction.BreakFree,
+                "hold" => ThemeAction.Hold,
+                _ => (ThemeAction?)null
+            };
+
+            if (action is null)
+            {
+                problem = Bad($"move {index} does '{Text(move, "do")}'; a move does attack, animate, break_free or hold");
+                return false;
+            }
+
+            var trait = Text(move, "trait").Trim();
+
+            if (action == ThemeAction.Attack && trait.Length == 0)
+            {
+                problem = Bad($"move {index} is an attack with no \"trait\"");
+                return false;
+            }
+
+            read.Add(new ThemeMove(
+                action.Value,
+                trait.Length == 0 ? null : trait.ToLowerInvariant(),
+                move["all_out"] is JsonValue allOut && allOut.TryGetValue<bool>(out var a) ? a : null,
+                move["area"] is JsonValue area && area.TryGetValue<bool>(out var r) ? r : null,
+                Text(move, "target").Trim() is { Length: > 0 } target ? target : null,
+                Number(move, "from_page"),
+                Number(move, "until_page"),
+                Flag(move, "unless_target_under"),
+                Number(move, "count") ?? 1,
+                Text(move, "full_rank_trait").Trim() is { Length: > 0 } full ? full.ToLowerInvariant() : "might"));
+        }
+
+        var spends = new Dictionary<SpendPool, IReadOnlySet<SpendUse>>();
+
+        if (body["spends"] is { } spendNode)
+        {
+            if (spendNode is not JsonObject pools)
+            {
+                problem = Bad("has \"spends\" that is not an object");
+                return false;
+            }
+
+            foreach (var (name, uses) in pools)
+            {
+                SpendPool? pool = name switch { "luck" => SpendPool.Luck, "resolve" => SpendPool.Points, _ => null };
+
+                if (pool is null || uses is not JsonArray list)
+                {
+                    problem = Bad($"spends '{name}', and the pools are luck and resolve, each a list of uses");
+                    return false;
+                }
+
+                var set = new HashSet<SpendUse>();
+
+                foreach (var use in list)
+                {
+                    SpendUse? parsed = (use is JsonValue v && v.TryGetValue<string>(out var word) ? word : null) switch
+                    {
+                        "attack" => SpendUse.Attack,
+                        "defence" or "defense" => SpendUse.Defence,
+                        "recovery" => SpendUse.Recovery,
+                        "initiative" => SpendUse.Initiative,
+                        "lure" => SpendUse.Lure,
+                        _ => null
+                    };
+
+                    if (parsed is null)
+                    {
+                        problem = Bad($"spends {name} on '{use}', which is not one of attack, defence, recovery, initiative or lure");
+                        return false;
+                    }
+
+                    set.Add(parsed.Value);
+                }
+
+                spends[pool.Value] = set;
+            }
+        }
+
+        theme = new Theme(read, spends.Count == 0 ? null : spends);
         return true;
     }
 

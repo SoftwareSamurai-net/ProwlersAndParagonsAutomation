@@ -140,6 +140,8 @@ public abstract class StylePolicy : IPolicy
             PlayStyle.MinMax => new MinMax(play, targeting),
             PlayStyle.Reckless => new Reckless(play, targeting),
             PlayStyle.Considered => new Considered(play, targeting),
+            PlayStyle.Thematic => new Thematic(play, targeting),
+            PlayStyle.Hybrid => new Hybrid(play, targeting),
 
             // No default that shrugs: a member added to the enum and not to this switch is a style
             // a caller can name and nothing can run, and a throw here is what makes that a build

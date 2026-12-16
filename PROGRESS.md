@@ -90,6 +90,7 @@ as in scope. **Nothing here is a defect.**
 - [x] **[48](#48-an-npc-designed-to-the-whole-budget)** — `npc/` and `dotnet run -- npc --from request.json`: a Foe's or a hero's whole sheet from a small, setting-free request (Foe or hero, a tier or `god`, a seed, the Powers and Talents to lean on), every point of the tier spent, every step priced and judged by the engine; now also the MCP server's ninth tool `design_npc`, a `/campaign/npc` page in `web/`, and `data/rules/npc_extras.json` with Chapter 8's six Extras and the Super Mook rule as a stat-block kind (`extra`/`mook`) alongside the budgeted one. Built 2026-12-10 for the Blood and Justice vault's census NPCs; the MCP tool, web page and Extras followed the same day. Verified: the budget check and the Ability steps each went red under mutation, and so did a civilian's printed Edge, an unmapped Extras field, the MCP tool's own coverage entry, the Super Mook's rounding direction, a request field this repository does not name, the web page's weak-Ability wiring, and its save call
 - [x] **[49](#49-a-considered-play-style-and-the-pools-on-both-sides-of-the-roll)** — the play engine's fifth style, `considered`: every legal attack scored on the exact odds of the pools the engine itself would throw (`Encounter.Preview`), Stun, Ensnare and Mind Control declared as effects and doing what their Ch.2 pages say, Luck (Ch.2 p.33) as a pool and the `spend_luck` intent, p.84's dice and reroll bought on the **defence** roll, and the run loop asking both sides of the roll (`IPolicy.Respond`). Built 2026-12-16 for the Blood and Justice vault's Mister Meanwhile fights. Verified: every new guard went red under mutation (see the item). Animation and Alternate Form are a second slice, not in this one
 - [x] **[50](#50-animation-and-alternate-form-in-a-fight)** — Ch.2's Animation brings fighters into a fight mid-way (`animate`), and Alternate Form changes a combatant into their other form when the fight's setup says (`alternate_form`, `swap_form`). `considered` weighs an animation against an attack. Built 2026-12-16 for the Blood and Justice vault's Mister Meanwhile (Animation 12) and Gemini (Moth and Ladybird). Verified: every new guard went red under mutation
+- [x] **[51](#51-spending-everywhere-and-three-themes)** — `considered` spends wherever a purchase helps (seizing, luring, recovery from a one-page effect, Fatal Damage), and two new styles play to the GM's written theme: `thematic`, and `hybrid` (the GM's side to theme while ahead, to the arithmetic while behind). Asked 2026-12-16 by the Blood and Justice GM. Verified: every new guard went red under mutation
 - [x] **The approval diff reads part by part, and says when it was sent**, on the owner's report of 2026-09-30: a Power's row printed its whole line twice around an arrow, and a request carried no date. `DiffRow.Parts` marks each part of a row as kept, gone, new or changed and `DiffRows` draws it so on every screen that draws a diff; the roster row and the diff carry the sent and approved times the server was already sending. Verified: pairing switched off, the whole line drawn again, and the dates hidden each went red under mutation
 - [x] **[1](#1-close-the-last-three-heroes)** — **closed by the owner's ruling of 2026-09-23**: the three Heroes still 1 HP out (Scáthach +1, Shadow +1, Vigilant −1) are dropped as a target. The rules here are adapted, so the smallest distance to fitting is taken as correct and no further investigation is owed. Shadow's and Vigilant's custom gear features stay untranscribed, because adding them would move both further out. The residual guard stays at 1
 - [x] **[10](#10-driving-the-assembled-app--stage-one-is-built-stage-two-is-only-a-decision-about-effort) stage two** — the signed-in half of the driver, and `kill_tree` proved directly. Verified by the orchestrator 2026-09-05: nine checks green, nine twins red on the kind each declares, both drivers, no process left behind. **CI run 33949251306 then proved the Linux leak for real** — the port holder survived outside the tree — and the cause is recorded in the entry; the fix's Linux verdict was given by run 33960793977: all seven kill-tree checks green on `ubuntu-latest`, the real wrangler tree included, and no "still listening" warning anywhere in the job
@@ -3100,3 +3101,25 @@ the two parts of those fights that no run could show.
 - **`considered`** weighs one to four beings, each Ability at full rank in turn, by what their best
   attacks would take off the other side over three pages. A Hero's beings never spend the GM's
   Adversity.
+
+### 51. Spending everywhere, and three themes
+
+**Asked 2026-12-16 by the Blood and Justice GM**: "the players have resolve and will be looking to
+spend it where they can", and every fight run three ways: mathematically most correct,
+thematically most correct, and a hybrid that plays to theme while the villain is winning and to the
+arithmetic while it is losing.
+
+- **`considered` spends wherever a purchase helps.** A point is priced at a tie-break (0.02 of a
+  target's Health; a Luck die 0.01), because p.83 throws away a point still held when the issue
+  ends. It also seizes the initiative the first time an enemy acts before it, lures a dodged
+  attack into another enemy when that is worth the turn (p.79), recovers from any effect that
+  takes a turn, and buys back a fatal blow or stops a dying clock under Fatal Damage. It does not
+  buy knockback, a team attack's sixes or keeping hold.
+- **`thematic` follows `Combatant.Theme`, the GM's word in the setup.** It takes moves in order,
+  each the first time it is legal and inside its pages, and the theme's `spends` limit which pools
+  go on what. Wherever the theme is silent, `considered` decides. This is not `narrative`: the
+  engine judges nothing and Flaws still do not bite.
+- **`hybrid`** is `thematic`, except that the GM's side plays `considered` while it is behind on
+  `Hybrid.Standing`: Health left less the longest effect, over full Health.
+- mcp-play reads `theme` on a combatant and inside `alternate_form` (`BAD_THEME`), and `run_matrix`
+  gains the two columns.

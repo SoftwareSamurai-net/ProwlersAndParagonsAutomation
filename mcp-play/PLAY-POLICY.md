@@ -117,6 +117,26 @@ challenge roll … once the dice are already down", and a defence roll is one (p
 their Resolve, or the GM for an NPC through `anything_resolve_can`. What the attack did is decided
 again from the new count, exactly as when the attacker buys.
 
+**A theme is the GM's word on how a character fights**, for the `thematic` and `hybrid`
+styles. A combatant's `theme` is:
+
+```json
+{"moves": [
+   {"do": "attack", "trait": "ensnare", "unless_target_under": true},
+   {"do": "animate", "count": 1, "full_rank_trait": "might"},
+   {"do": "attack", "trait": "blast", "all_out": false, "target": "weakest", "from_page": 2}],
+ "spends": {"luck": ["defence"], "resolve": ["attack", "defence", "recovery", "initiative", "lure"]}}
+```
+
+A move does `attack` (with a `trait`), `animate`, `break_free` or `hold`. An attack's `all_out`,
+`area` and `target` (an id, a name, `weakest` or `strongest`) are left to the arithmetic when
+they are not given. `from_page` and `until_page` bound a move to its pages, and
+`unless_target_under` passes over a target already under the move's effect. `spends` lists, for
+each pool named (`resolve` is Adversity for an NPC), the only uses it is spent on: `attack`,
+`defence`, `recovery`, `initiative` or `lure`. A pool not named is spent wherever a purchase
+helps. An Alternate Form's other form takes its own `theme` inside `alternate_form`. Anything
+misspelled is refused (`BAD_THEME`) rather than quietly dropped.
+
 ## Whose game is this: the table comes with the sheets
 
 **Hand this server the characters as their campaign exported them and the house rules come with
@@ -249,7 +269,9 @@ every answer beside the figures.
 | `standard` | The default. Each side seizes the initiative when the other looks faster on Edge, and answers a point spent against it on the previous page with a reroll of its own. |
 | `min_max` | Both sides exploit the rules: dice priced against the shortfall, a reroll where the dice cannot reach, a seized initiative that moves the order, team attacks between adjacent allies, and all-out only where the counterattack could not put them down. |
 | `reckless` | All-out on every page and never a point spent on staying alive — not a way anybody plays, but the upper bound the other three sit under. |
-| `considered` | Every legal attack — and, for a character with Animation, bringing one to four beings to life — scored on the real odds against the defence the target would choose — each attack Power on its own row, Stun, Ensnare and Mind Control declared as the special effects they are, all-out priced by the counterattack it invites, an area attack where the Power was bought with Area/Burst — and Resolve, Adversity and Luck spent on **both** sides of the roll wherever they change the outcome: a miss into a hit, damage into a defeat, an effect stretched to a defeat, or on defence a hit into a miss. A defender the dice cannot save buys instant recovery. It is the only style that answers on the defence roll, and the only one that throws anything but its best-ranked Trait. |
+| `considered` | Every legal attack — and, for a character with Animation, bringing one to four beings to life — scored on the real odds against the defence the target would choose — each attack Power on its own row, Stun, Ensnare and Mind Control declared as the special effects they are, all-out priced by the counterattack it invites, an area attack where the Power was bought with Area/Burst — and Resolve, Adversity and Luck spent on **both** sides of the roll wherever a purchase helps at all: a miss into a hit, damage into a defeat, an effect stretched to a defeat, or on defence a hit into a miss. A point kept is a point thrown away (p.83), so a point is priced at a tie-break and no more. It also seizes the initiative the first time an enemy acts before it, lures an attack it dodged by three into another enemy when that is worth the turn it costs (p.79), buys instant recovery from a defeat or from any effect that takes a turn away, and buys back a fatal blow or stops a dying clock where the table plays Fatal Damage. The GM's Adversity is spent on the NPCs the same way. It does not buy knockback, a team attack's sixes or keeping hold. This is the mathematically most correct column. |
+| `thematic` | Each combatant fights the way the GM wrote they do: their theme, written into the setup (see "Who holds what"), is followed move by move, each the first time it is legal, and the theme says which pools go on what. Wherever the theme is silent or nothing it names can be done, `considered` decides. With no theme written, this is `considered`. |
+| `hybrid` | `thematic`, except that the GM's side (every side with no Hero on it) plays `considered` while it is **behind**. Each side's standing is its Health left, less the longest special effect on each combatant (an effect whose pages reach a character's Health defeats them, p.76), over its full Health; a Minion group counts whole while any member stands. The GM's side is ahead while its share is at least the Heroes' (a tie is ahead). The Heroes play to their themes throughout, so this differs from `thematic` only by the GM's switch. |
 
 **`narrative` is refused by name, and that is a decision rather than a gap.** It means the Villain
 acting befitting their character, with their Flaws coming up — and a seed cannot fake it: **nothing
@@ -257,6 +279,12 @@ in this engine makes a Flaw bite** (p.85 hands "whenever the opportunity present
 and the suppression spend it sells says the same), and "befitting" is a judgement rather than a
 comparison. Run it live with `take_turn`, with you as the Villain. Ask for it as a style and you get
 a refusal that says exactly this, so nobody reads its absence as an oversight.
+
+**`thematic` is not `narrative`, and that is why it can be seeded.** `narrative` would ask the
+engine to decide what befits a character and to make their Flaws bite, and it can do neither.
+`thematic` asks it to decide nothing: **the GM writes each character's theme into the fight's
+setup** (see "Who holds what"), as a combatant's size and invisibility are written, and the policy
+follows those words where the rules allow. Flaws still do not bite, and a theme is not a Flaw.
 
 **Who a side goes after is a separate axis**, `targeting`, and any of the three composes with any
 style — how freely a table spends and who it swings at are not the same habit.

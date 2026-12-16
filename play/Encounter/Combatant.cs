@@ -188,6 +188,7 @@ public sealed class Combatant
         AreaPowers = from.AreaPowers;
         Summoner = from.Summoner;
         PendingSwap = from.PendingSwap;
+        Theme = from.Theme;
     }
 
     /// <summary>The side the book's own fights are written from: the player characters'.</summary>
@@ -531,6 +532,23 @@ public sealed class Combatant
     /// everybody without one, and for a combatant who has already changed.
     /// </summary>
     public FormSwap? PendingSwap { get; private init; }
+
+    /// <summary>
+    /// How the GM says this character fights, for the thematic and hybrid styles: an ordered list
+    /// of moves and the pools they spend on. Null for everybody nobody wrote one for.
+    ///
+    /// <para><b>It is the caller's word, for the reason <see cref="Invisible"/> is.</b> Nothing here
+    /// decides what befits a character; the fight's setup says it, and a policy follows it. An
+    /// Alternate Form's other form carries its own.</para>
+    /// </summary>
+    public Theme? Theme { get; private init; }
+
+    /// <summary>This combatant, playing to <paramref name="theme"/>.</summary>
+    public Combatant WithTheme(Theme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return new Combatant(this) { Theme = theme };
+    }
 
     /// <summary>This combatant, set to change into another form when <paramref name="swap"/> says.</summary>
     public Combatant WithFormSwap(FormSwap swap)
