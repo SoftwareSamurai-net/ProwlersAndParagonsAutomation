@@ -8,7 +8,7 @@ namespace ProwlersAndParagonsAutomation.Play.Encounter;
 /// these is a guess about a way of playing, stated so it can be argued with, and every report that
 /// quotes a figure off one prints its name and its note beside the figure.</para>
 ///
-/// <para><b>The owner named five and this enum has four.</b> The fifth is <em>narrative</em> — the
+/// <para><b>The owner named five and four of them are here; the fifth is not.</b> The fifth is <em>narrative</em> — the
 /// Villain acting befitting their character, with their Flaws coming up — and a seed cannot fake it:
 /// nothing in <c>play/</c> makes a Flaw bite (p.85's own suppression spend says so in as many words,
 /// and the entry hands "whenever the opportunity presents itself" to the GM), and "befitting" is a
@@ -28,7 +28,13 @@ public enum PlayStyle
     MinMax,
 
     /// <summary>All-out on every page, and never a point spent on staying alive.</summary>
-    Reckless
+    Reckless,
+
+    /// <summary>
+    /// Every legal option scored on the real odds, and every pool — Resolve, Adversity and Luck —
+    /// spent on either side of the roll where it changes the outcome. See <see cref="Considered"/>.
+    /// </summary>
+    Considered
 }
 
 /// <summary>

@@ -1,0 +1,590 @@
+using ProwlersAndParagonsAutomation.Play.Dice;
+using ProwlersAndParagonsAutomation.Play.Rules;
+
+namespace ProwlersAndParagonsAutomation.Play.Encounter;
+
+/// <summary>
+/// <b>Every legal option weighed on the real odds, and every pool spent where it changes the
+/// outcome.</b> What a player who knows the rules and does the arithmetic would do — on both sides
+/// of the screen.
+///
+/// <para><b>Choosing an attack.</b> Each turn it lists every attack it may legally make and scores
+/// each one:</para>
+/// <list type="bullet">
+///   <item><b>Forms.</b> Every Power whose Ch.2 category is an attack, on p.75's Physical Power
+///   row and lethal (p.75's default for physical damage); Ensnare and Stun among them are declared
+///   as the special effects they are (p.76's <c>sources_given</c>), not swung as damage. Mind
+///   Control, a Mental Power, on the Mental Power row. Might on the Unarmed row, which p.75 makes
+///   subdual. A held item on the two weapon rows. A group of Minions attacks with what it has.</item>
+///   <item><b>Against every enemy still standing</b>, with and without going all-out (p.78), and as
+///   an area attack (p.77) only where the Power was bought with Area/Burst.</item>
+///   <item><b>On the engine's own pools.</b> <see cref="Encounter.Preview"/> resolves the attack on
+///   dice that score nothing, so the attacker's pool and the defence the target would actually
+///   choose — and its dice — are the engine's, never a second calculation of them. The odds are
+///   then exact: the success map in force, convolved over each pool, sub-1d floor included.</item>
+///   <item><b>Scored as progress.</b> Damage scores the share of what is left of the target it
+///   would take, plus one for a defeat. A special effect scores a defeat where its duration would
+///   reach the target's current Health (p.76), half its share of that Health otherwise (it wears
+///   off), and the turns it would deny: each page of a Stun or Mind Control, or of an Ensnare on a
+///   target whose attacks are physical, is worth what that enemy's best attack would take off this
+///   side per page.</item>
+///   <item><b>Going all-out is charged its price.</b> The fight is stepped on through the all-out
+///   on blank dice, and every enemy's best attack on the attacker is weighed again against the
+///   halved defences: the extra harm expected before the attacker's next turn comes off the
+///   score.</item>
+///   <item>The best score is the choice. <see cref="StylePolicy.Targeting"/> only breaks ties.</item>
+/// </list>
+///
+/// <para><b>Under an effect.</b> Whatever the engine would refuse is not an option, so an ensnared
+/// character with a Mental Power still attacks with it, and one with nothing left tries to break
+/// free, rolling the defence the Power's own page names against the source's rank (p.76).</para>
+///
+/// <para><b>Spending, on either side of the roll.</b> After its own roll, and whenever the engine
+/// asks a side of the roll on the table what it does about it (<see cref="IPolicy.Respond"/>), it
+/// prices every purchase open to it — Luck dice on its own roll (Ch.2 p.33), Resolve or the GM's
+/// Adversity for more dice or a reroll (pp.84-85) — by how much the outcome's value is expected to
+/// move: a miss turned into a hit, damage that reaches a defeat, an effect stretched to a defeat;
+/// on defence, a hit turned into a miss or damage cut. It buys the best of them when the expected
+/// gain beats what the points are worth. A defender put down — or put under an effect that would
+/// cost them turns or the fight — buys p.76's instant recovery once the dice cannot save them.</para>
+///
+/// <para><b>Points are worth little, and that is the rules' doing.</b> p.83: Resolve does not carry
+/// over between issues, and an encounter here is the whole of its issue — a point still held when
+/// the fight ends was a point thrown away. So a point is valued at <see cref="PointValue"/> of a
+/// target's Health and a Luck die at <see cref="LuckDieValue"/>: enough that a die is not bought
+/// for nothing, little enough that any real change of outcome is worth it.</para>
+///
+/// <para><b>What it does not do.</b> It never seizes the initiative, never uses an action on
+/// anything but an attack or breaking free, never asks for a team attack or a charge, and never
+/// opposes a roll with Luck rather than adding to its own (adding is never worth less). An attacker
+/// whose target has just bought an instant recovery lets the roll stand, because a purchase on it
+/// would be decided from before the recovery.</para>
+/// </summary>
+public sealed class Considered : StylePolicy
+{
+    /// <summary>What a point of Resolve or Adversity is worth, in shares of a target's Health.</summary>
+    public const double PointValue = 0.06;
+
+    /// <summary>What a Luck die is worth, in the same units. The pool is a Power's whole rank.</summary>
+    public const double LuckDieValue = 0.03;
+
+    /// <summary>Most dice one purchase considers at once; more is never the cheapest way to a result.</summary>
+    private const int MostDicePerPurchase = 6;
+
+    /// <summary>Most pages of denial an effect is credited with: beyond that the fight has moved on.</summary>
+    private const int MostDeniedPages = 3;
+
+    private readonly Dictionary<(int Pool, bool Swing), double[]> _odds = [];
+    private Encounter? _judge;
+    private TableRules? _judgeTable;
+
+    /// <param name="play">The play rules.</param>
+    /// <param name="targeting">Which opponent wins a tie between two equally good choices.</param>
+    public Considered(PlayRulesRepository play, Targeting targeting = Targeting.Weakest)
+        : base(play, targeting) { }
+
+    /// <inheritdoc/>
+    public override PlayStyle Style => PlayStyle.Considered;
+
+    /// <inheritdoc/>
+    public override string Note =>
+        "every legal attack scored on the real odds against the defence the target would choose - "
+        + "each attack Power, special effects declared as effects, all-out priced by the "
+        + "counterattack, area where bought - and Resolve, Adversity and Luck spent on both sides of "
+        + "the roll wherever they change the outcome";
+
+    // ── Choosing ──────────────────────────────────────────────────────────
+
+    /// <inheritdoc/>
+    public override Intent Choose(EncounterState state, Combatant actor)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(actor);
+
+        var judge = JudgeFor(state);
+        var ranked = TieOrder(state, actor, [.. Enemies(state, actor)]);
+
+        Attack? best = null;
+        var bestScore = double.NegativeInfinity;
+
+        foreach (var enemy in ranked)
+        {
+            foreach (var form in Forms(state, actor, enemy))
+            {
+                foreach (var allOut in new[] { false, true })
+                {
+                    foreach (var area in actor.AreaPowers.Contains(form.TraitId) ? [false, true] : new[] { false })
+                    {
+                        var attack = form with { AllOut = allOut, Area = area };
+
+                        if (judge.Preview(state, attack) is not { } preview) continue;
+
+                        var score = Score(state, actor, enemy, attack, preview);
+
+                        if (allOut) score -= AllOutPrice(state, actor, preview);
+
+                        if (score > bestScore + 1e-9)
+                        {
+                            best = attack;
+                            bestScore = score;
+                        }
+                    }
+                }
+            }
+        }
+
+        if (best is not null) return best;
+
+        return (Intent?)BreakFree(state, actor) ?? new Hold(actor.Id);
+    }
+
+    /// <summary>Enemies in the order <see cref="StylePolicy.Targeting"/> would pick them, for ties.</summary>
+    private List<Combatant> TieOrder(EncounterState state, Combatant actor, List<Combatant> enemies)
+    {
+        var order = new List<Combatant>();
+        var left = enemies.ToList();
+
+        while (left.Count > 0)
+        {
+            var next = Pick(state, actor, left);
+            order.Add(next);
+            left.Remove(next);
+        }
+
+        return order;
+    }
+
+    /// <summary>Every attack form this actor may make at this target. See the class's remarks.</summary>
+    private IEnumerable<Attack> Forms(EncounterState state, Combatant actor, Combatant target)
+    {
+        if (actor.Kind == CombatantKind.MinionGroup)
+        {
+            foreach (var trait in actor.TraitRanks.Keys.Order(StringComparer.Ordinal))
+                yield return new Attack(actor.Id, target.Id, trait);
+
+            yield break;
+        }
+
+        var effects = EffectSources();
+
+        foreach (var power in actor.AttackPowers.Order(StringComparer.Ordinal))
+        {
+            if (actor.Rank(power) <= 0) continue;
+
+            yield return effects.TryGetValue(power, out var printed)
+                ? new Attack(actor.Id, target.Id, power, DamageKind.Lethal, AttackType.PhysicalPower, Effect: printed)
+                : new Attack(actor.Id, target.Id, power, DamageKind.Lethal, AttackType.PhysicalPower);
+        }
+
+        foreach (var power in actor.MentalPowers.Order(StringComparer.Ordinal))
+        {
+            if (actor.Rank(power) <= 0 || !effects.TryGetValue(power, out var printed)) continue;
+
+            yield return new Attack(
+                actor.Id, target.Id, power, DamageKind.Psychic, AttackType.MentalPower, Effect: printed);
+        }
+
+        if (actor.Rank("might") > 0)
+            yield return new Attack(actor.Id, target.Id, "might", DamageKind.Subdual, AttackType.Unarmed);
+
+        if (actor.Holding is { } held)
+        {
+            if (actor.Rank("might") > 0)
+            {
+                yield return new Attack(
+                    actor.Id, target.Id, "might", DamageKind.Lethal, AttackType.MeleeWeapon, Item: held.Name);
+            }
+
+            if (actor.Rank("agility") > 0)
+            {
+                yield return new Attack(
+                    actor.Id, target.Id, "agility", DamageKind.Lethal, AttackType.RangedWeapon, Item: held.Name);
+            }
+        }
+    }
+
+    /// <summary>p.76's sources of a special effect, by Power id, with the name each is printed under.</summary>
+    private Dictionary<string, string> EffectSources() =>
+        Play.GetCombat("special_effects").SpecialEffect!.SourcesGiven
+            .ToDictionary(name => name.ToLowerInvariant().Replace(' ', '_'), name => name, StringComparer.Ordinal);
+
+    /// <summary>
+    /// p.76's escape, where nothing else is open: the defence the Power's own page names (the first
+    /// of <c>resisted_by</c>) against the rank of the Power that put the effect there.
+    /// </summary>
+    private BreakFree? BreakFree(EncounterState state, Combatant actor)
+    {
+        var effect = state.Effects
+            .Where(e => string.Equals(e.Target, actor.Id, StringComparison.Ordinal))
+            .OrderByDescending(e => e.RemainingPages)
+            .FirstOrDefault();
+
+        if (effect is null) return null;
+
+        var id = effect.Name.Trim().ToLowerInvariant().Replace(' ', '_');
+        var named = Play.PowerEffects.Entries.FirstOrDefault(e => string.Equals(e.Id, id, StringComparison.Ordinal));
+        var trait = named?.Condition?.ResistedBy is { Count: > 0 } resisted
+            ? resisted[0].ToLowerInvariant()
+            : "toughness";
+        var rank = state.Combatants.TryGetValue(effect.Source, out var source) ? source.Rank(id) : 0;
+
+        return new BreakFree(actor.Id, trait, rank);
+    }
+
+    // ── Scoring ───────────────────────────────────────────────────────────
+
+    /// <summary>What this attack is expected to be worth, on the pools the engine would throw.</summary>
+    private double Score(EncounterState state, Combatant actor, Combatant target, Attack attack, AttackPreview preview)
+    {
+        var stakes = StakesOf(state, actor, target, attack.Effect, attack.Area);
+        var attackOdds = Odds(preview.AttackPool, state.Table.CheckingYourSwing);
+        var defenceOdds = Odds(preview.DefencePool, state.Table.CheckingYourSwing);
+
+        var expected = 0.0;
+
+        for (var a = 0; a < attackOdds.Length; a++)
+        {
+            if (attackOdds[a] == 0) continue;
+
+            for (var d = 0; d < defenceOdds.Length; d++)
+            {
+                if (defenceOdds[d] == 0) continue;
+                expected += attackOdds[a] * defenceOdds[d] * stakes.Value(a - d);
+            }
+        }
+
+        return expected;
+    }
+
+    /// <summary>
+    /// What going all-out costs: every enemy's best attack on the attacker, weighed against the
+    /// defences the all-out would leave them and against the ones they have now.
+    /// </summary>
+    private double AllOutPrice(EncounterState state, Combatant actor, AttackPreview preview)
+    {
+        var price = 0.0;
+
+        foreach (var enemy in Enemies(state, actor))
+        {
+            var halved = BestThreat(preview.Aftermath, enemy, actor);
+            var normal = BestThreat(state, enemy, actor);
+            price += Math.Max(0, halved - normal);
+        }
+
+        return price;
+    }
+
+    /// <summary>
+    /// The most an enemy's best damaging attack is expected to be worth against this character,
+    /// in shares of the character's Health (and one for a defeat).
+    /// </summary>
+    private double BestThreat(EncounterState state, Combatant enemy, Combatant victim, bool physicalOnly = false)
+    {
+        var judge = JudgeFor(state);
+        var best = 0.0;
+
+        if (!state.Combatants.TryGetValue(enemy.Id, out var attacker)) return 0;
+
+        foreach (var form in Forms(state, attacker, victim))
+        {
+            if (form.Effect is not null) continue;
+            if (physicalOnly && form.Type == AttackType.MentalPower) continue;
+            if (judge.Preview(state, form) is not { } preview) continue;
+
+            var stakes = StakesOf(state, attacker, state[victim.Id], effect: null, area: false);
+            best = Math.Max(best, Expected(preview.AttackPool, preview.DefencePool, state, stakes));
+        }
+
+        return best;
+    }
+
+    private double Expected(int attackPool, int defencePool, EncounterState state, Stakes stakes)
+    {
+        var attackOdds = Odds(attackPool, state.Table.CheckingYourSwing);
+        var defenceOdds = Odds(defencePool, state.Table.CheckingYourSwing);
+        var expected = 0.0;
+
+        for (var a = 0; a < attackOdds.Length; a++)
+        {
+            for (var d = 0; d < defenceOdds.Length; d++)
+                expected += attackOdds[a] * defenceOdds[d] * stakes.Value(a - d);
+        }
+
+        return expected;
+    }
+
+    /// <summary>
+    /// What a net number of successes is worth against this target: damage, Minions or a special
+    /// effect, each scored as the class's remarks say.
+    /// </summary>
+    private Stakes StakesOf(EncounterState state, Combatant actor, Combatant target, string? effect, bool area)
+    {
+        var damage = Play.GetCombat("damage").Damage!;
+
+        if (target.Kind == CombatantKind.MinionGroup)
+        {
+            var minions = Play.GetCombat("attacking_minions").AttackingMinions!;
+            var rate = area ? minions.MinionsDefeatedPerNetSuccessWithAnAreaAttack : minions.MinionsDefeatedPerNetSuccess;
+            return Stakes.Minions(Math.Max(1, target.GroupSize), rate);
+        }
+
+        var remaining = Math.Max(1, target.CurrentHealth - damage.DefeatedAtHealth);
+
+        if (effect is null) return Stakes.Damage(remaining, damage.DamagePerNetSuccess);
+
+        var existing = state.Effects.FirstOrDefault(e =>
+            string.Equals(e.Target, target.Id, StringComparison.Ordinal)
+            && string.Equals(e.Name, effect, StringComparison.Ordinal))?.RemainingPages ?? 0;
+
+        var reach = Encounter.ConditionReachOf(effect);
+        var denial = reach switch
+        {
+            null => 0.0,
+            Encounter.ConditionReach.Everything => BestThreatOnSide(state, target, actor.Side, physicalOnly: false),
+            _ => BestThreatOnSide(state, target, actor.Side, physicalOnly: true)
+        };
+
+        var special = Play.GetCombat("special_effects");
+        var up = string.Equals(special.Interpretation!.DurationRounds, "up", StringComparison.Ordinal);
+
+        return Stakes.Effect(
+            Math.Max(1, target.CurrentHealth), existing, denial, MostDeniedPages,
+            net => up ? (net + 1) / 2 : net / 2);
+    }
+
+    /// <summary>What one page of this enemy's turns is worth to the side it would attack.</summary>
+    private double BestThreatOnSide(EncounterState state, Combatant enemy, string side, bool physicalOnly) =>
+        state.Combatants.Values
+            .Where(c => string.Equals(c.Side, side, StringComparison.Ordinal) && !c.Defeated(0))
+            .Select(c => BestThreat(state, enemy, c, physicalOnly))
+            .DefaultIfEmpty(0)
+            .Max();
+
+    // ── Spending ──────────────────────────────────────────────────────────
+
+    /// <inheritdoc/>
+    public override Intent? AfterRoll(EncounterState state, Combatant actor) => Respond(state, actor);
+
+    /// <inheritdoc/>
+    public override Intent? Respond(EncounterState state, Combatant combatant)
+    {
+        ArgumentNullException.ThrowIfNull(state);
+        ArgumentNullException.ThrowIfNull(combatant);
+
+        if (state.LastAttack is not { } last) return null;
+
+        var attacking = string.Equals(last.Actor, combatant.Id, StringComparison.Ordinal);
+        var defending = string.Equals(last.Target, combatant.Id, StringComparison.Ordinal);
+
+        if (!attacking && !defending) return null;
+
+        var target = state[last.Target];
+
+        // A recomputation starts from the target before the attack, so a purchase on a roll the
+        // target has since recovered from would take the recovery back. Let it stand.
+        if (attacking && target.InstantRecoveriesUsed > last.TargetBefore.InstantRecoveriesUsed) return null;
+
+        if (!state.Combatants.TryGetValue(last.Actor, out var attacker)) return null;
+
+        var stakes = StakesOf(
+            state with { Effects = last.EffectsBefore }, attacker, last.TargetBefore, last.Effect, last.Area);
+
+        var swing = state.Table.CheckingYourSwing;
+        var net = last.AttackSuccesses - last.DefenceSuccesses;
+        var now = stakes.Value(net);
+
+        // Gain is from this side's point of view: up for the attacker, down for the defender.
+        double Gain(double after) => attacking ? after - now : now - after;
+
+        double AddDice(int dice)
+        {
+            var odds = Odds(dice, swing);
+            var value = 0.0;
+
+            for (var x = 0; x < odds.Length; x++)
+                value += odds[x] * stakes.Value(attacking ? net + x : net - x);
+
+            return Gain(value);
+        }
+
+        double Reroll()
+        {
+            var pool = attacking ? last.AttackPool : last.DefencePool;
+            var first = attacking ? last.AttackSuccesses : last.DefenceSuccesses;
+            var odds = Odds(pool, swing);
+            var value = 0.0;
+
+            for (var x = 0; x < odds.Length; x++)
+            {
+                var kept = Math.Max(first, x);
+                value += odds[x] * stakes.Value(attacking ? kept - last.DefenceSuccesses : last.AttackSuccesses - kept);
+            }
+
+            return Gain(value);
+        }
+
+        Intent? choice = null;
+        var bestNet = 0.0;
+
+        void Consider(Intent intent, double gain, double cost)
+        {
+            if (gain - cost > bestNet + 1e-9)
+            {
+                bestNet = gain - cost;
+                choice = intent;
+            }
+        }
+
+        for (var k = 1; k <= Math.Min(combatant.Luck, MostDicePerPurchase); k++)
+            Consider(new SpendLuck(combatant.Id, k), AddDice(k), k * LuckDieValue);
+
+        var points = PoolFor(state, combatant);
+
+        for (var k = 1; k <= Math.Min(points, MostDicePerPurchase); k++)
+            Consider(Buy(combatant, ResolveSpend.ExtraDice, k), AddDice(k), k * PointValue);
+
+        if (points >= 1 && (attacking ? last.AttackPool : last.DefencePool) >= 1)
+            Consider(Buy(combatant, ResolveSpend.Reroll), Reroll(), PointValue);
+
+        if (choice is not null) return choice;
+
+        return defending ? Recover(state, combatant, last, points) : null;
+    }
+
+    /// <summary>
+    /// p.76's instant recovery for a defender the dice could not save: put down by this attack, or
+    /// put under an effect that would end the fight for them or cost them more than one turn.
+    /// </summary>
+    private Intent? Recover(EncounterState state, Combatant target, ResolvedAttack last, int points)
+    {
+        if (points < 1) return null;
+
+        var rule = Play.GetCombat("instant_recovery").InstantRecovery!;
+        if (target.InstantRecoveriesUsed >= rule.LimitPerScene) return null;
+
+        var floor = Play.GetCombat("damage").Damage!.DefeatedAtHealth;
+        var down = target.Defeated(floor) && !last.TargetBefore.Defeated(floor);
+
+        var held = last.Effect is not null
+                   && rule.AlsoFreesYouFromASpecialEffect
+                   && state.Effects.Any(e =>
+                       string.Equals(e.Target, target.Id, StringComparison.Ordinal)
+                       && string.Equals(e.Name, last.Effect, StringComparison.Ordinal)
+                       && Encounter.ConditionReachOf(e.Name) is not null
+                       && e.RemainingPages >= 2);
+
+        return down || held ? Buy(target, ResolveSpend.InstantRecovery) : null;
+    }
+
+    // ── The odds ──────────────────────────────────────────────────────────
+
+    /// <summary>
+    /// The chance of each number of successes on a pool, exactly: every face of the success map in
+    /// force, convolved over the dice — and, below one die, p.67's sub-1d floor as
+    /// <c>play_meta.json</c> prints it.
+    /// </summary>
+    private double[] Odds(int pool, bool checkingYourSwing)
+    {
+        if (_odds.TryGetValue((pool, checkingYourSwing), out var cached)) return cached;
+
+        var counter = new SuccessCounter(Play, checkingYourSwing);
+        var faces = Enumerable.Range(1, counter.HighestFace).ToList();
+        double[] odds;
+
+        if (pool < 1)
+        {
+            var floor = Play.GetMeta("sub_one_die_floor").SubOneDie!;
+            var hit = (double)faces.Count(f => floor.CountingFaces.Contains(f)) / faces.Count;
+            odds = [1.0];
+
+            for (var die = 0; die < floor.DiceRolled; die++)
+            {
+                odds = Convolve(odds, Single(floor.SuccessesWhenHit, hit));
+            }
+        }
+        else
+        {
+            var perDie = new double[faces.Max(counter.Value) + 1];
+            foreach (var face in faces) perDie[counter.Value(face)] += 1.0 / faces.Count;
+
+            odds = [1.0];
+            for (var die = 0; die < pool; die++) odds = Convolve(odds, perDie);
+        }
+
+        _odds[(pool, checkingYourSwing)] = odds;
+        return odds;
+
+        static double[] Single(int successes, double chance)
+        {
+            var one = new double[successes + 1];
+            one[0] += 1 - chance;
+            one[successes] += chance;
+            return one;
+        }
+    }
+
+    private static double[] Convolve(double[] a, double[] b)
+    {
+        var result = new double[a.Length + b.Length - 1];
+
+        for (var i = 0; i < a.Length; i++)
+        {
+            if (a[i] == 0) continue;
+            for (var j = 0; j < b.Length; j++) result[i + j] += a[i] * b[j];
+        }
+
+        return result;
+    }
+
+    /// <summary>One judge per table, used only for <see cref="Encounter.Preview"/>.</summary>
+    private Encounter JudgeFor(EncounterState state)
+    {
+        if (_judge is null || _judgeTable != state.Table)
+        {
+            _judge = new Encounter(Play, new SeededDice(0), state.Table);
+            _judgeTable = state.Table;
+        }
+
+        return _judge;
+    }
+
+    /// <summary>What a net number of successes is worth against one target.</summary>
+    private sealed class Stakes
+    {
+        private readonly Func<int, double> _value;
+
+        private Stakes(Func<int, double> value) => _value = value;
+
+        public double Value(int net) => _value(net);
+
+        /// <summary>The share of what is left of the target, and one more for putting them down.</summary>
+        public static Stakes Damage(int remaining, int perNet) => new(net =>
+        {
+            var dealt = Math.Max(0, net) * perNet;
+            return (double)Math.Min(dealt, remaining) / remaining + (dealt >= remaining ? 1 : 0);
+        });
+
+        /// <summary>The share of the group removed, and one more for the last of them.</summary>
+        public static Stakes Minions(int size, int perNet) => new(net =>
+        {
+            var removed = Math.Min(Math.Max(0, net) * perNet, size);
+            return (double)removed / size + (removed >= size ? 1 : 0);
+        });
+
+        /// <summary>
+        /// p.76: half the net successes, rounding up, in pages; a defeat where the stacked duration
+        /// reaches the target's current Health; otherwise half its share of that Health, and the
+        /// turns it denies.
+        /// </summary>
+        public static Stakes Effect(
+            int health, int existing, double denialPerPage, int mostPages, Func<int, int> half) => new(net =>
+        {
+            if (net <= 0) return 0;
+
+            var pages = half(net);
+            if (existing + pages >= health) return 2;
+
+            return 0.5 * pages / health + denialPerPage * Math.Min(pages, mostPages);
+        });
+    }
+}

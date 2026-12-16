@@ -352,7 +352,7 @@ encounter server decides it and what it refuses.
 
 `RunToEnd` takes a page limit, and **the limit is why it terminates rather than an argument that it would**: two combatants who cannot get through each other's defences would fight for ever, and a simulator that hangs is worse than one that reports a draw.
 
-### The four styles, and the fifth that is not one
+### The five styles, and the narrative one that is not one
 
 A fight is run in a **style** — how freely a side reaches for its pool — composed with a **target selector**, which is an axis of its own because who a side swings at and how much it spends are not the same habit. `StylePolicy` is the base and each style is a subclass whose **doc comment lists every rule it uses**, because that list is the whole of what a rate measured under it is a rate about.
 
@@ -362,8 +362,13 @@ A fight is run in a **style** — how freely a side reaches for its pool — com
 | `standard` | Seizes when out-Edged; answers a point spent against it on the previous page with a reroll. |
 | `min_max` | Prices dice against the shortfall, rerolls where dice cannot reach, seizes when the order would move, leads a team attack between adjacent allies, and goes all-out only where the worst counterattack could not put it down. |
 | `reckless` | All-out on every page, no point ever spent on staying alive. The upper bound. |
+| `considered` | Scores every legal attack — each attack Power, Stun, Ensnare and Mind Control declared as effects, Might unarmed, a held weapon, all-out or not, area where bought — on the exact odds of the pools `Encounter.Preview` reads from the engine, against the defence the target would choose. Spends Resolve, Adversity and Luck on **either** side of the roll where the expected change of outcome beats what the points are worth, and buys instant recovery for a defender the dice cannot save. |
 
 **`narrative` is refused by name and there is deliberately no fake one.** The owner's fifth style is the Villain acting befitting their character, with their Flaws coming up — and a seed cannot fake it: **nothing in `play/` makes a Flaw bite**, which is p.85's own position (the suppression spend it sells says the effect "never reaches the state"), and "befitting" is a judgement rather than a comparison. It is the live `take_turn` path with a model as the Villain. `StylePolicy.NarrativeIsNotSeeded` carries that sentence in one place, the server refuses the name with it, and `PLAY-POLICY.md` prints it — so nobody reads the absence as an oversight and nobody builds a stand-in.
+
+**Both sides of the roll are asked, and the earlier four answer nothing.** After the actor's `AfterRoll`, `RunToEnd` asks `IPolicy.Respond` of the target and then the actor, in turn, until both let the roll stand (at most `MostResponses` answers): p.84's dice and reroll, and Ch.2 p.33's Luck, are bought on a defence roll as well as an attack. `Respond` defaults to null, so `mano_a_mano`, `standard`, `min_max` and `reckless` run exactly as they did; only `considered` answers.
+
+**`Encounter.Preview` is how a policy reads the pools without a second engine.** It steps the attack on a scratch encounter whose dice all come up 1 and reads the roll it left: the attacker's pool, the defence p.75 would pick and its dice, whether that defence is active, and the fight as it would stand afterwards (p.78's halved defences after an all-out, for instance). An attack the engine would refuse previews as null.
 
 **Every spend goes through `AfterRoll` and none through `Choose`**, and that is a decision with a cost. `RunToEnd` gives a policy one choice and one follow-up a turn, so a purchase returned from `Choose` *is* the turn: the character buys their place at the front of the order and swings at nobody. Buying afterwards costs nothing and reaches every purchase Chapters 4 and 5 price after the roll — p.84 says both of the commonest are decided with the dice on the table — and no purchase in either chapter has to be made before one.
 

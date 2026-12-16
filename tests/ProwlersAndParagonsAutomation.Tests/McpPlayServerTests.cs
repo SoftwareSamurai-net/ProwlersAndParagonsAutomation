@@ -6055,7 +6055,7 @@ public sealed class McpPlayServerTests
     [
         "style", "targeting", "unfair", "unfair_threshold", "attack_forms", "defences",
         "defeated_by", "mean_pages_survived", "defence_traits_unread", "land_rate", "hold_rate",
-        "by_combatant", "by_side", "mano_a_mano", "standard", "min_max", "reckless",
+        "by_combatant", "by_side", "mano_a_mano", "standard", "min_max", "reckless", "considered",
         "weakest", "strongest", "highest_threat", "narrative",
 
         // The two spellings the defeat figure takes, which the document draws the distinction

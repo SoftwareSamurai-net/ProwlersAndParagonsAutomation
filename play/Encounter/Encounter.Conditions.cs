@@ -24,7 +24,7 @@ namespace ProwlersAndParagonsAutomation.Play.Encounter;
 public sealed partial class Encounter
 {
     /// <summary>How much of what a character might do an effect takes away.</summary>
-    private enum ConditionReach
+    public enum ConditionReach
     {
         /// <summary>Everything but breaking free.</summary>
         Everything,
@@ -45,6 +45,16 @@ public sealed partial class Encounter
             "mind_control" => ("mind_control", ConditionReach.Everything, false),
             _ => null
         };
+
+    /// <summary>
+    /// What an effect by this printed name takes away, or null where it takes nothing — for a
+    /// policy that wants to know what an effect it might inflict would buy.
+    /// </summary>
+    public static ConditionReach? ConditionReachOf(string effectName)
+    {
+        ArgumentNullException.ThrowIfNull(effectName);
+        return ConditionOf(effectName)?.Reach;
+    }
 
     /// <summary>
     /// Whether an effect on this character takes away the action they asked for, refused on the

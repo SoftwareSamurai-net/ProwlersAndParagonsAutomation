@@ -139,6 +139,7 @@ public abstract class StylePolicy : IPolicy
             PlayStyle.Standard => new Standard(play, targeting),
             PlayStyle.MinMax => new MinMax(play, targeting),
             PlayStyle.Reckless => new Reckless(play, targeting),
+            PlayStyle.Considered => new Considered(play, targeting),
 
             // No default that shrugs: a member added to the enum and not to this switch is a style
             // a caller can name and nothing can run, and a throw here is what makes that a build
@@ -175,6 +176,9 @@ public abstract class StylePolicy : IPolicy
 
     /// <inheritdoc/>
     public virtual Intent? AfterRoll(EncounterState state, Combatant actor) => null;
+
+    /// <inheritdoc cref="IPolicy.Respond"/>
+    public virtual Intent? Respond(EncounterState state, Combatant combatant) => null;
 
     // ── Picking a target ──────────────────────────────────────────────────
 

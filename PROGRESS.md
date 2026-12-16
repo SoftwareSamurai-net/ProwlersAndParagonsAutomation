@@ -88,6 +88,7 @@ as in scope. **Nothing here is a defect.**
 - [ ] **[44](#44-a-gms-own-characters-go-straight-into-the-gms-own-game)** — a GM's own character in their own game goes in when sent: no approval, no Hero to hunt, no handover, either kind. Built 2026-10-28; awaiting the orchestrator's verification
 - [ ] **[47](#47-more-than-one-action-in-a-turn)** — p.73's multiple actions in the play engine: declared up front, −2d per extra action on each, never the same target twice in a page. Recorded 2026-11-29, not started; the first step is to confirm that the engine already allows a second unpenalised attack
 - [x] **[48](#48-an-npc-designed-to-the-whole-budget)** — `npc/` and `dotnet run -- npc --from request.json`: a Foe's or a hero's whole sheet from a small, setting-free request (Foe or hero, a tier or `god`, a seed, the Powers and Talents to lean on), every point of the tier spent, every step priced and judged by the engine; now also the MCP server's ninth tool `design_npc`, a `/campaign/npc` page in `web/`, and `data/rules/npc_extras.json` with Chapter 8's six Extras and the Super Mook rule as a stat-block kind (`extra`/`mook`) alongside the budgeted one. Built 2026-12-10 for the Blood and Justice vault's census NPCs; the MCP tool, web page and Extras followed the same day. Verified: the budget check and the Ability steps each went red under mutation, and so did a civilian's printed Edge, an unmapped Extras field, the MCP tool's own coverage entry, the Super Mook's rounding direction, a request field this repository does not name, the web page's weak-Ability wiring, and its save call
+- [x] **[49](#49-a-considered-play-style-and-the-pools-on-both-sides-of-the-roll)** — the play engine's fifth style, `considered`: every legal attack scored on the exact odds of the pools the engine itself would throw (`Encounter.Preview`), Stun, Ensnare and Mind Control declared as effects and doing what their Ch.2 pages say, Luck (Ch.2 p.33) as a pool and the `spend_luck` intent, p.84's dice and reroll bought on the **defence** roll, and the run loop asking both sides of the roll (`IPolicy.Respond`). Built 2026-12-16 for the Blood and Justice vault's Mister Meanwhile fights. Verified: every new guard went red under mutation (see the item). Animation and Alternate Form are a second slice, not in this one
 - [x] **The approval diff reads part by part, and says when it was sent**, on the owner's report of 2026-09-30: a Power's row printed its whole line twice around an arrow, and a request carried no date. `DiffRow.Parts` marks each part of a row as kept, gone, new or changed and `DiffRows` draws it so on every screen that draws a diff; the roster row and the diff carry the sent and approved times the server was already sending. Verified: pairing switched off, the whole line drawn again, and the dates hidden each went red under mutation
 - [x] **[1](#1-close-the-last-three-heroes)** — **closed by the owner's ruling of 2026-09-23**: the three Heroes still 1 HP out (Scáthach +1, Shadow +1, Vigilant −1) are dropped as a target. The rules here are adapted, so the smallest distance to fitting is taken as correct and no further investigation is owed. Shadow's and Vigilant's custom gear features stay untranscribed, because adding them would move both further out. The residual guard stays at 1
 - [x] **[10](#10-driving-the-assembled-app--stage-one-is-built-stage-two-is-only-a-decision-about-effort) stage two** — the signed-in half of the driver, and `kill_tree` proved directly. Verified by the orchestrator 2026-09-05: nine checks green, nine twins red on the kind each declares, both drivers, no process left behind. **CI run 33949251306 then proved the Linux leak for real** — the port holder survived outside the tree — and the cause is recorded in the entry; the fix's Linux verdict was given by run 33960793977: all seven kill-tree checks green on `ubuntu-latest`, the real wrangler tree included, and no "still listening" warning anywhere in the job
@@ -3044,3 +3045,34 @@ When you finish a piece of work:
 4. Link the PR. It carries what changed and why, so nothing here has to repeat it.
 
 If a task turns out to be partly blocked, say so explicitly in the item and name the blocker. An item that quietly narrows its own scope is worse than one that stays open.
+
+### 49. A considered play style, and the pools on both sides of the roll
+
+**Asked 2026-12-16, from the Blood and Justice vault**, whose balance runs for Mister Meanwhile
+against Gemini's two forms came out of styles that never declare a special effect, never spend on a
+defence and never touch Luck — so a Stun Power was swung as damage and a Luck rank was worth
+nothing. One pull request, four parts:
+
+- **`data/rules/play/power_effects.json`**, the eighth play file: Ch.2's Luck (p.33) and what
+  Ensnare, Mind Control and Stun take away (pp.28, 35, 42), with the same header, verified-field,
+  printed-heading and page-bound guards as the other seven. Stun leaves only breaking free and takes
+  the active defence; Ensnare takes physical actions and the active defence; Mind Control takes the
+  character's own actions and keeps their defence. p.76's clock now counts down at the end of the
+  source's turn, as its worked example does.
+- **Luck** is a pool on `Combatant`, read from the sheet's Luck rank by `CombatantFactory`, spent by
+  `SpendLuck` on the actor's own side or opposing the other — never below none. The Control and
+  Unbelievable Pros are named as not applied.
+- **Buying on the defence.** p.84's extra dice and reroll apply to the defence roll too, out of a
+  Hero's Resolve or, for an NPC, the GM's Adversity. `ResolvedAttack` carries the defence pool and
+  faces; a recomputation keeps the pools the buyer has just spent.
+- **`considered`**, documented rule by rule on `Considered`'s doc comment, and `IPolicy.Respond`,
+  which `RunToEnd` asks of the target and the actor in turn until both let the roll stand. The four
+  earlier styles answer nothing, so their figures are unchanged.
+
+**Not in this slice, and the follow-ups it found:** Animation as fighters joining mid-fight and a
+GM-timed Alternate Form swap (a second pull request); `CombatantFactory` defends with p.75's common
+traits only, so Deflection and Evasion never defend; Drain resolves as damage; the earlier styles
+swing their best-ranked trait on the Unarmed row, lethal; Ch.2's per-Power resisting traits are not
+applied over p.75's row; `break_free` reads its threshold as a fixed count where p.76's example has
+the source roll; a purchase on a roll after the target's instant recovery is decided from before the
+recovery, which `considered` avoids by letting such a roll stand.

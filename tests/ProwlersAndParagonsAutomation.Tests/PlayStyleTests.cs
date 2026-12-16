@@ -914,7 +914,7 @@ public sealed class PlayStyleTests
 
         var guide = SectionOf(
             File.ReadAllText(Path.Combine(RulesFixture.RepoRoot, "docs", "guide", "play-engine.md")),
-            "### The four styles, and the fifth that is not one", "\n### ");
+            "### The five styles, and the narrative one that is not one", "\n### ");
 
         Assert.NotEmpty(WhyNarrativeIsNotSeeded);
 

@@ -26,4 +26,20 @@ public interface IPolicy
     /// spent. Return null to do nothing.</para>
     /// </summary>
     Intent? AfterRoll(EncounterState state, Combatant actor) => null;
+
+    /// <summary>
+    /// What one side of the roll on the table does about it, now that the other side has had its
+    /// say — or null to let it stand.
+    ///
+    /// <para><b>The target gets a turn at the roll as well as the actor.</b> p.84's two purchases
+    /// are made on "a challenge roll … once the dice are already down", and p.73 and p.75 make a
+    /// defence roll one; Ch.2 p.33's Luck goes on "either side of any challenge roll that involves
+    /// you". So <see cref="Encounter.RunToEnd"/> asks the target first and then the actor, back and
+    /// forth, until both let it stand. <paramref name="combatant"/> is whichever of the two is being
+    /// asked; <see cref="EncounterState.LastAttack"/> says which side they are on.</para>
+    ///
+    /// <para>The default is to let every roll stand, so a policy written before this existed plays
+    /// exactly as it did.</para>
+    /// </summary>
+    Intent? Respond(EncounterState state, Combatant combatant) => null;
 }

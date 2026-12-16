@@ -112,6 +112,8 @@ public sealed partial class Encounter
                 added.AddRange(bought.Added);
             }
 
+            state = Respond(state, policy, added);
+
             if (Exchange(before, state, added) is { } exchange)
             {
                 attacks.Add(exchange);
@@ -177,6 +179,57 @@ public sealed partial class Encounter
     /// that field, so an attack the rules would not allow is correctly not an exchange, and a report
     /// counting intents rather than outcomes would have credited it with a miss.</para>
     /// </summary>
+    /// <summary>
+    /// Most answers <see cref="IPolicy.Respond"/> is asked for about one roll. Each one either changes
+    /// the roll or is the end of it, and a purchase that changes it costs a point that is gone — so a
+    /// real exchange is short; this is the floor under a policy that keeps asking for something the
+    /// engine keeps refusing.
+    /// </summary>
+    private const int MostResponses = 12;
+
+    /// <summary>
+    /// Both sides of the roll on the table, in turn, until both let it stand: the target first,
+    /// because the actor has just had <see cref="IPolicy.AfterRoll"/>. A response the engine refuses
+    /// leaves the roll where it was and counts as letting it stand.
+    /// </summary>
+    private EncounterState Respond(EncounterState state, IPolicy policy, List<LedgerLine> added)
+    {
+        if (state.LastAttack is null) return state;
+
+        var askTarget = true;
+        var standing = 0;
+
+        for (var asked = 0; asked < MostResponses && standing < 2; asked++)
+        {
+            if (state.LastAttack is not { } last) break;
+
+            var who = askTarget ? last.Target : last.Actor;
+            askTarget = !askTarget;
+
+            if (!state.Combatants.ContainsKey(who) || policy.Respond(state, state[who]) is not { } answer)
+            {
+                standing++;
+                continue;
+            }
+
+            var step = Step(state, answer);
+            added.AddRange(step.Added);
+
+            if (ReferenceEquals(step.State.LastAttack, last)
+                && ReferenceEquals(step.State.Combatants, state.Combatants))
+            {
+                standing++;
+                state = step.State;
+                continue;
+            }
+
+            standing = 0;
+            state = step.State;
+        }
+
+        return state;
+    }
+
     private static ObservedAttack? Exchange(
         EncounterState before, EncounterState after, IReadOnlyList<LedgerLine> added)
     {
