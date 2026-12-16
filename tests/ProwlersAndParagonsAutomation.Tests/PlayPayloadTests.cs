@@ -206,7 +206,7 @@ public sealed class PlayPayloadTests
     /// </summary>
     private static readonly string[] PlayFileNames =
         ["challenge.json", "combat.json", "environment.json", "equipment.json", "gritty.json",
-         "play_meta.json", "resolve.json"];
+         "play_meta.json", "power_effects.json", "resolve.json"];
 
     private static bool IsUnderPlay(string path) =>
         Path.GetFullPath(path).StartsWith(
@@ -393,7 +393,7 @@ public sealed class PlayPayloadTests
     private static readonly string[] PlayFileTokens =
     [
             "play_meta.json", "challenge.json", "resolve.json", "combat.json", "gritty.json",
-            "environment.json", "rules/play", @"rules\play"
+            "environment.json", "power_effects.json", "rules/play", @"rules\play"
         ];
 
     /// <summary>

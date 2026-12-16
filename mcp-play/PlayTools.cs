@@ -2343,7 +2343,7 @@ public sealed class PlayTools
     public static IReadOnlyList<string> IntentKinds { get; } =
     [
         "attack", "move", "hold", "grapple", "toss", "break_free",
-        "spend_resolve", "spend_adversity", "stabilise", "end_turn", "end_page"
+        "spend_resolve", "spend_adversity", "spend_luck", "stabilise", "end_turn", "end_page"
     ];
 
     private static bool TryReadIntent(JsonElement intent, out Intent read, out JsonObject problem)
@@ -2477,6 +2477,12 @@ public sealed class PlayTools
                     Text(entry, "narration") is { Length: > 0 } said ? said.Trim() : null,
                     // The same field p.85's first purchase needs to buy a knockback for an NPC.
                     Text(entry, "solid_object") is { Length: > 0 } struck ? struck.Trim() : null);
+                return true;
+
+            case "spend_luck":
+                // Ch.2 p.33: dice out of the actor's Luck, on the roll on the table. "dice" is how
+                // many; "oppose" takes the page's second use, rolled against the other side.
+                read = new SpendLuck(actor, Number(entry, "dice") ?? 1, Flag(entry, "oppose"));
                 return true;
 
             case "stabilise":
@@ -2624,6 +2630,7 @@ public sealed class PlayTools
                     ["full_health"]        = c.Kind == CombatantKind.MinionGroup ? null : c.FullHealth,
                     ["minions_left"]       = c.Kind == CombatantKind.MinionGroup ? c.GroupSize : null,
                     ["resolve"]            = c.HoldsResolve ? c.Resolve : null,
+                    ["luck"]               = c.Luck > 0 ? c.Luck : null,
                     ["dying"]              = c.Dying,
                     ["defeated_by_effect"] = c.DefeatedByEffect,
                     ["flaw_suppressed"]    = c.SuppressedFlaw,

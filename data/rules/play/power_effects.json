@@ -1,0 +1,113 @@
+{
+  "header": {
+    "what_this_is": "Four Chapter 2 Power descriptions read for what they do once a fight is under way, pp.28-42: Luck's pool of dice and the two ways it is spent on a roll, and what Ensnare, Mind Control and Stun stop a target doing while their special effect lasts. Chapter 4's special_effects entry (p.76) names those three as the sources of a special effect and says how long one lasts; it never says what one does, and only the Power's own page does. A play rule that a fight needs and only Chapter 2 prints has to be here or nowhere, for the reason equipment.json is here.",
+    "placement_note": "Every csproj copies data\\rules\\*.json non-recursively, so a file one level down reaches no host. Nothing in data/rules/play/ is served to a browser, published with the MCP server, or read by engine/. See docs/guide/play-rules.md.",
+    "not_logic": "Data only. play/ reads Luck's pool and its per-die rate to add or oppose dice on a challenge roll, and reads each condition's entry to refuse the actions it takes away and to cite the page; nothing here decides what a character costs, and engine/ never reads this file. resisted_by and also_resisted_by are transcribed and not applied: the engine answers a special-effect attack with the defence its Chapter 4 attack row names.",
+    "deliberately_omitted": "Only four Powers of the hundred and forty-one, and only the sentences that say what each does in play. What every Power costs, its range and its duration line are the character rules' and live in powers.json, which play/ may not read. The Pros and Cons are not here: Luck's Control (spending on someone else, any time) and Unbelievable (lucky breaks bought with Luck dice), Ensnare's Line and Immobilize, Mind Control's Hypnosis, Pheromones and implanted suggestions, and Stun's EMP all change what the Power does and nothing in play/ applies them. Stun's option to be resisted with Willpower instead of Toughness is not transcribed for the same reason. The other Powers that put conditions on a target (Blind, Drain and the rest) are not here because Chapter 4 does not name them as special effects.",
+    "verified_fields_closed_list": [
+      "trigger",
+      "roll",
+      "threshold",
+      "effect",
+      "duration",
+      "cost",
+      "description"
+    ],
+    "source_ref": "Ultimate Edition, Ch.2 Characters, pp.13-65"
+  },
+  "entries": [
+    {
+      "id": "luck",
+      "name": "Luck",
+      "kind": "formula",
+      "printed_under": "LUCK",
+      "luck": {
+        "dice_equal_to": "your Luck rank",
+        "gained_at": "the start of every issue",
+        "usable_on": "either side of any challenge roll that involves you",
+        "dice_added_per_luck_die": 1,
+        "worked_example_luck_dice": 3,
+        "may_oppose": "the roll of someone acting against you",
+        "opposing_dice_successes_are_subtracted": true,
+        "happens_automatically": true
+      },
+      "description": "A pool of dice as big as the Power, refilled each issue, that its owner can throw at any roll they are part of. On their own roll each die is one more die; against a roll made at them, the dice are thrown separately and whatever they score comes off the other side's total. Like Resolve, it takes no action to use.",
+      "verified_fields": [
+        "roll",
+        "effect",
+        "duration",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.33",
+      "ambiguity": "The pool refills at the start of every issue, and an issue is a session of play rather than a fight. A simulated encounter has no issue around it, so play/ reads the pool as full at the start of the fight and spent for good once spent - the reading p.83 gives Resolve, which also does not carry over between issues. A Luck die spent on a roll is spent whatever it scores."
+    },
+    {
+      "id": "ensnare",
+      "name": "Ensnare",
+      "kind": "narrative",
+      "printed_under": "ENSNARE",
+      "condition": {
+        "target": "an opponent",
+        "what_it_does": "prevents them from taking physical actions",
+        "lasts": "the Power's duration",
+        "resisted_by": [
+          "Might",
+          "one of their active defenses"
+        ],
+        "also_resisted_by": "Aura"
+      },
+      "description": "Wraps the target up - ice, vines, webbing - so that nothing they would do with their body is open to them until the effect runs out. Thinking, talking and mental Powers are not physical, so the binding leaves those alone.",
+      "verified_fields": [
+        "effect",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.28",
+      "ambiguity": "The page says what an ensnared target cannot do and not whether they can still dodge. p.75 takes active defences away from a character who is immobilized, and Ensnare's own Immobilize Con describes gluing a target to one spot as the lesser version of this Power, so play/ reads an ensnared target as immobilized: no active defence while it lasts."
+    },
+    {
+      "id": "mind_control",
+      "name": "Mind Control",
+      "kind": "narrative",
+      "printed_under": "MIND CONTROL",
+      "condition": {
+        "target": "any living being within Distant Range",
+        "what_it_does": "do what you wish",
+        "lasts": "the Power's duration",
+        "resisted_by": [
+          "Willpower"
+        ],
+        "also_resisted_by": null
+      },
+      "description": "The controller decides what the target does for as long as the effect holds. The target's own wishes do not come into it, except that orders wholly against their nature are harder to make stick.",
+      "verified_fields": [
+        "effect",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.35",
+      "ambiguity": "What a controlled character is made to do is the controller's choice turn by turn, and nothing in play/ chooses it. The engine takes the narrow reading it can apply: a controlled character takes no action of their own while the effect lasts, apart from trying to break free (p.76). Their active defences are left alone, because the page does not take them and an order to stand still is the controller's to give."
+    },
+    {
+      "id": "stun",
+      "name": "Stun",
+      "kind": "narrative",
+      "printed_under": "STUN",
+      "condition": {
+        "target": "a living opponent",
+        "what_it_does": "takes them out of the action",
+        "lasts": null,
+        "resisted_by": [
+          "Toughness",
+          "one of their active defenses"
+        ],
+        "also_resisted_by": null
+      },
+      "description": "Knocks the target out of the fight for a while by whatever means suits the character - a stun, a paralysis, sleep. Nothing the target would do on their turn is open to them until it wears off.",
+      "verified_fields": [
+        "effect",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.42",
+      "ambiguity": "Out of the action is read as no action at all apart from trying to break free, which p.76 offers to anyone under an effect they have not been defeated by. p.75 takes active defences away from a character otherwise unable to actively defend themselves, and a stunned one is read as that."
+    }
+  ]
+}

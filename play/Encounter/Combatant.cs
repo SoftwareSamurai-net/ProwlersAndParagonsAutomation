@@ -147,6 +147,48 @@ public sealed class Combatant
         Holding = holding;
     }
 
+    /// <summary>
+    /// A copy of <paramref name="from"/>, which every <c>With…</c> below starts from and then
+    /// changes the one or two fields it is about.
+    ///
+    /// <para><b>One copy rather than eleven positional calls.</b> Each change used to restate all
+    /// twenty-four fields in order, so a field added to the class had to be threaded through every
+    /// one of them — and a call that dropped it compiled, because every field after it shifted one
+    /// place and most of them share a type. A copy that names each field once is a copy a new field
+    /// is added to in one place.</para>
+    /// </summary>
+    private Combatant(Combatant from)
+    {
+        Id = from.Id;
+        Name = from.Name;
+        Kind = from.Kind;
+        Side = from.Side;
+        Edge = from.Edge;
+        FullHealth = from.FullHealth;
+        CurrentHealth = from.CurrentHealth;
+        Resolve = from.Resolve;
+        GroupSize = from.GroupSize;
+        TraitRanks = from.TraitRanks;
+        Defences = from.Defences;
+        DefeatedByEffect = from.DefeatedByEffect;
+        Dying = from.Dying;
+        InstantRecoveriesUsed = from.InstantRecoveriesUsed;
+        SuppressedFlaw = from.SuppressedFlaw;
+        Size = from.Size;
+        Invisible = from.Invisible;
+        HardTarget = from.HardTarget;
+        Ready = from.Ready;
+        ConsciousAtZeroOrLess = from.ConsciousAtZeroOrLess;
+        Powers = from.Powers;
+        RangedPowers = from.RangedPowers;
+        AttackPowers = from.AttackPowers;
+        Holding = from.Holding;
+        Luck = from.Luck;
+        MentalPowers = from.MentalPowers;
+        AreaPowers = from.AreaPowers;
+        Summoner = from.Summoner;
+    }
+
     /// <summary>The side the book's own fights are written from: the player characters'.</summary>
     public const string HeroSide = "heroes";
 
@@ -164,13 +206,13 @@ public sealed class Combatant
         new HashSet<string>(StringComparer.Ordinal);
 
     /// <summary>The id the encounter refers to this combatant by.</summary>
-    public string Id { get; }
+    public string Id { get; private init; }
 
     /// <summary>The name a ledger line prints.</summary>
-    public string Name { get; }
+    public string Name { get; private init; }
 
     /// <summary>Which rung of p.73's ladder this combatant is on.</summary>
-    public CombatantKind Kind { get; }
+    public CombatantKind Kind { get; private init; }
 
     /// <summary>
     /// Whose side this combatant is on, as a free-form name the caller chooses.
@@ -187,35 +229,35 @@ public sealed class Combatant
     /// <see cref="OpposingSide"/> for everybody else, which is the arrangement every fight the book
     /// works through happens to have. A caller who wants another says so.</para>
     /// </summary>
-    public string Side { get; }
+    public string Side { get; private init; }
 
     /// <summary>Ch.4 p.73's order of action, already derived by the character engine.</summary>
-    public int Edge { get; }
+    public int Edge { get; private init; }
 
     /// <summary>Health as built. Fatal Damage measures the killing line from this, not from what is left.</summary>
-    public int FullHealth { get; }
+    public int FullHealth { get; private init; }
 
     /// <summary>Health now. Defeat is at the figure <c>damage.defeated_at_health</c> names.</summary>
-    public int CurrentHealth { get; }
+    public int CurrentHealth { get; private init; }
 
     /// <summary>The Resolve pool, which is zero for everyone but a Hero and cannot be otherwise.</summary>
-    public int Resolve { get; }
+    public int Resolve { get; private init; }
 
     /// <summary>How many Minions are left in the group; zero for anybody who is not one.</summary>
-    public int GroupSize { get; }
+    public int GroupSize { get; private init; }
 
     /// <summary>
     /// Every Trait rank the encounter may roll, keyed by the id it has in the character rules —
     /// the six Abilities, the twelve Talents, and each Power at its effective rank.
     /// </summary>
-    public IReadOnlyDictionary<string, int> TraitRanks { get; }
+    public IReadOnlyDictionary<string, int> TraitRanks { get; private init; }
 
     /// <summary>
     /// The Trait ids this combatant may answer an attack with, in no particular order.
     /// <c>active_and_passive_defenses</c> says one defence answers each attack and that it is
     /// normally the largest, which is what <c>Encounter</c> does with this list.
     /// </summary>
-    public IReadOnlyList<string> Defences { get; }
+    public IReadOnlyList<string> Defences { get; private init; }
 
     /// <summary>
     /// The special effect that has put this combatant out for the scene, or null.
@@ -226,7 +268,7 @@ public sealed class Combatant
     /// of damage. Recording it as Health would be a lie about how they went down, and a lie the wound
     /// penalties and the Fatal Damage threshold would both go on to read.</para>
     /// </summary>
-    public string? DefeatedByEffect { get; }
+    public string? DefeatedByEffect { get; private init; }
 
     /// <summary>
     /// Whether lethal damage has this combatant bleeding out — p.79's Fatal Damage clock, which runs
@@ -235,7 +277,7 @@ public sealed class Combatant
     /// <para>Only reachable with that table setting on: it is the rule that lets Health go below the
     /// defeat figure at all.</para>
     /// </summary>
-    public bool Dying { get; }
+    public bool Dying { get; private init; }
 
     /// <summary>
     /// Whether the clock has stopped — the <c>instant_recovery_requires_being_stable</c> gate, and
@@ -245,7 +287,7 @@ public sealed class Combatant
     public bool Stable => !Dying;
 
     /// <summary>How many instant recoveries this combatant has taken, against p.76's one a scene.</summary>
-    public int InstantRecoveriesUsed { get; }
+    public int InstantRecoveriesUsed { get; private init; }
 
     /// <summary>
     /// The Flaw the GM has bought this character out of for the rest of the scene (Ch.5 p.85), in
@@ -265,7 +307,7 @@ public sealed class Combatant
     /// fight and never expires inside one. That reading is recorded in
     /// <c>docs/guide/play-engine.md</c>.</para>
     /// </summary>
-    public string? SuppressedFlaw { get; }
+    public string? SuppressedFlaw { get; private init; }
 
     /// <summary>
     /// How big this combatant is, as a bare figure whose only meaning is the ratio between two of
@@ -286,7 +328,7 @@ public sealed class Combatant
     /// sentence about a balance run being measured "against somebody the same size" true rather
     /// than merely unstated.</para>
     /// </summary>
-    public double Size { get; }
+    public double Size { get; private init; }
 
     /// <summary>
     /// Whether this combatant cannot be seen, which p.75 makes equivalent to no visibility at all
@@ -302,7 +344,7 @@ public sealed class Combatant
     /// capability, is always on ("whatever the reason", p.24), and so is read off the sheet into
     /// <see cref="Powers"/>.</para>
     /// </summary>
-    public bool Invisible { get; }
+    public bool Invisible { get; private init; }
 
     /// <summary>
     /// Whether this combatant is one of p.80's hard targets — "machines, vehicles, and thick,
@@ -320,7 +362,7 @@ public sealed class Combatant
     /// in a fight that did not take the setting changes nothing, and the page-one ledger line is
     /// what says the setting was not taken.</para>
     /// </summary>
-    public bool HardTarget { get; }
+    public bool HardTarget { get; private init; }
 
     /// <summary>
     /// Whether this combatant has "a weapon or Power aimed and ready to strike" (p.79), which under
@@ -336,7 +378,7 @@ public sealed class Combatant
     /// <para><b>The default is that nobody is ready</b>, which is the arrangement every figure this
     /// engine has produced was measured in.</para>
     /// </summary>
-    public bool Ready { get; }
+    public bool Ready { get; private init; }
 
     /// <summary>
     /// Whether p.80's Slow Healing has this combatant on their feet at or below the figure that
@@ -361,7 +403,7 @@ public sealed class Combatant
     /// reading <c>gritty_wound_penalties</c>' own <c>interpretation</c> makes of the identical
     /// phrase, and it is recorded in <c>docs/guide/play-engine.md</c>.</para>
     /// </summary>
-    public bool ConsciousAtZeroOrLess { get; }
+    public bool ConsciousAtZeroOrLess { get; private init; }
 
     /// <summary>
     /// The ids of the Powers on this combatant's sheet, <b>whatever their rank</b>.
@@ -374,7 +416,7 @@ public sealed class Combatant
     ///
     /// <para>Empty for a combatant built by hand and for a group of Minions, who have no sheet.</para>
     /// </summary>
-    public IReadOnlySet<string> Powers { get; }
+    public IReadOnlySet<string> Powers { get; private init; }
 
     /// <summary>
     /// The ids of the Powers on this combatant's sheet whose <b>own Range reaches past Close
@@ -396,7 +438,7 @@ public sealed class Combatant
     /// <para>Empty for a combatant built by hand and for a group of Minions, who have no sheet —
     /// for whom p.75's Ranged Weapon row is what says an attack is ranged.</para>
     /// </summary>
-    public IReadOnlySet<string> RangedPowers { get; }
+    public IReadOnlySet<string> RangedPowers { get; private init; }
 
     /// <summary>
     /// The ids of the Powers on this combatant's sheet whose <b>own Ch.2 entry is an attack</b> —
@@ -419,7 +461,7 @@ public sealed class Combatant
     /// <para>Empty for a combatant built by hand and for a group of Minions, who have no sheet —
     /// for whom p.77's one characteristic is the whole of what they roll.</para>
     /// </summary>
-    public IReadOnlySet<string> AttackPowers { get; }
+    public IReadOnlySet<string> AttackPowers { get; private init; }
 
     /// <summary>
     /// The item p.76's full grab put in this combatant's hands, or null.
@@ -437,10 +479,115 @@ public sealed class Combatant
     /// So null means <em>nothing this fight has taken off anybody</em>, and what else a character has
     /// in their hands is the GM's, exactly as the Gear Limit's absence is.</para>
     /// </summary>
-    public HeldItem? Holding { get; }
+    public HeldItem? Holding { get; private init; }
+
+    /// <summary>
+    /// The Luck dice this combatant has left — Ch.2 p.33's Luck Power, "a number of Luck dice equal
+    /// to your Luck rank at the start of every issue".
+    ///
+    /// <para><b>A pool of dice, not a rank, and it only ever goes down inside a fight.</b> The page
+    /// counts it per issue and an <see cref="Encounter"/> is one scene, so a fight opens with the
+    /// whole of it — the same reading this engine already makes of every other per-issue figure, and
+    /// recorded beside them in <c>docs/guide/play-engine.md</c>. <see cref="CombatantFactory"/> fills
+    /// it from the sheet's Luck rank; a combatant built by hand has none unless
+    /// <see cref="WithLuck"/> says otherwise.</para>
+    ///
+    /// <para><b>It is not Resolve and nobody's kind decides it.</b> A Villain with Luck holds Luck
+    /// dice exactly as a Hero does: the Power is on the sheet, and Ch.2 gives it to whoever bought
+    /// it. Only Resolve is the Hero's alone.</para>
+    /// </summary>
+    public int Luck { get; private init; }
+
+    /// <summary>
+    /// The ids of the Powers on this combatant's sheet whose own Ch.2 <c>category</c> is
+    /// <c>Mental</c> — which of p.75's two bare Power rows an attack made with one of them is on.
+    ///
+    /// <para>Read where the sheet is read, for the reason <see cref="AttackPowers"/> is: nothing in
+    /// <see cref="TraitRanks"/> can tell a Mind Control from a Blast. Only a policy reads it, to put
+    /// the attack on p.75's Mental Power row; the engine resolves whatever row it is handed.</para>
+    /// </summary>
+    public IReadOnlySet<string> MentalPowers { get; private init; } = EmptyPowers;
+
+    /// <summary>
+    /// The ids of the Powers on this combatant's sheet that carry the generic Area/Burst Pro (Ch.2),
+    /// which is what makes p.78's area attack theirs to declare.
+    ///
+    /// <para><b>The engine does not refuse an area attack made without one</b> — a caller of
+    /// <c>take_turn</c> declares <see cref="Attack.Area"/> and is believed, as before — so this is
+    /// read by a policy deciding what a character would legally do, not by a rule.</para>
+    /// </summary>
+    public IReadOnlySet<string> AreaPowers { get; private init; } = EmptyPowers;
+
+    /// <summary>
+    /// For a being Ch.2 p.22's Animation brought to life, the id of the combatant who animated it;
+    /// null for everybody else.
+    /// </summary>
+    public string? Summoner { get; private init; }
 
     /// <summary>Whether this combatant holds Resolve at all — true for a Hero and nobody else.</summary>
     public bool HoldsResolve => Kind == CombatantKind.Hero;
+
+    /// <summary>
+    /// This combatant opening the fight with <paramref name="dice"/> Luck dice — Ch.2 p.33.
+    /// A negative pool is a throw: the page gives dice equal to a rank, and a rank is never below
+    /// nothing.
+    /// </summary>
+    public Combatant WithLuck(int dice)
+    {
+        ArgumentOutOfRangeException.ThrowIfNegative(dice);
+        return new Combatant(this) { Luck = dice };
+    }
+
+    /// <summary>
+    /// This combatant with the Resolve and Luck <paramref name="now"/> holds, and nothing else of it.
+    ///
+    /// <para>For a roll decided again from where its target stood before it: whatever the target has
+    /// paid since, out of either pool, stays paid. See <c>Encounter.ReapplyLastAttack</c>.</para>
+    /// </summary>
+    public Combatant WithPoolsOf(Combatant now)
+    {
+        ArgumentNullException.ThrowIfNull(now);
+        return new Combatant(this) { Resolve = now.Resolve, Luck = now.Luck };
+    }
+
+    /// <summary>
+    /// This combatant with <paramref name="dice"/> of their Luck spent. A throw where they have not
+    /// got that many, or where the figure is below one: the engine refuses both on the ledger before
+    /// it gets here, and reaching here is a programming error rather than a request.
+    /// </summary>
+    public Combatant SpendingLuck(int dice)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(dice, 1);
+
+        if (dice > Luck)
+        {
+            throw new InvalidOperationException($"{Name} has {Luck} Luck dice and the spend asks for {dice}.");
+        }
+
+        return new Combatant(this) { Luck = Luck - dice };
+    }
+
+    /// <summary>
+    /// This combatant with the two Power sets a policy reads to say <em>how</em> an attack is made:
+    /// which are mental, and which may be thrown as an area attack.
+    /// </summary>
+    public Combatant WithPowerKinds(IReadOnlySet<string> mental, IReadOnlySet<string> area)
+    {
+        ArgumentNullException.ThrowIfNull(mental);
+        ArgumentNullException.ThrowIfNull(area);
+
+        return new Combatant(this) { MentalPowers = mental, AreaPowers = area };
+    }
+
+    /// <summary>
+    /// This combatant as a being somebody else brought into the fight — Ch.2 p.22's Animation —
+    /// with <paramref name="summoner"/> the one who did.
+    /// </summary>
+    public Combatant SummonedBy(string summoner)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(summoner);
+        return new Combatant(this) { Summoner = summoner };
+    }
 
     /// <summary>
     /// Whether this combatant is out of the fight — beaten down to the defeat figure, wiped out to
@@ -519,15 +666,11 @@ public sealed class Combatant
 
     /// <summary>This combatant with a different Health. Nothing else moves.</summary>
     public Combatant WithHealth(int health) =>
-        new(Id, Name, Kind, Side, Edge, FullHealth, health, Resolve, GroupSize, TraitRanks, Defences,
-            DefeatedByEffect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers, Holding);
+        new Combatant(this) { CurrentHealth = health };
 
     /// <summary>This combatant bleeding out, or steadied. p.79's clock, started and stopped.</summary>
     public Combatant Bleeding(bool dying) =>
-        new(Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, GroupSize, TraitRanks,
-            Defences, DefeatedByEffect, dying, InstantRecoveriesUsed, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers, Holding);
+        new Combatant(this) { Dying = dying };
 
     /// <summary>
     /// This combatant brought round by p.76's instant recovery: on their feet at
@@ -539,9 +682,7 @@ public sealed class Combatant
     /// that rule sets it — see <see cref="ConsciousAtZeroOrLess"/>.
     /// </param>
     public Combatant Recovered(int health, bool consciousAtZeroOrLess = false) =>
-        new(Id, Name, Kind, Side, Edge, FullHealth, health, Resolve, GroupSize, TraitRanks, Defences,
-            defeatedByEffect: null, Dying, InstantRecoveriesUsed + 1, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, consciousAtZeroOrLess, Powers, RangedPowers, AttackPowers, Holding);
+        new Combatant(this) { CurrentHealth = health, DefeatedByEffect = null, InstantRecoveriesUsed = InstantRecoveriesUsed + 1, ConsciousAtZeroOrLess = consciousAtZeroOrLess };
 
     /// <summary>
     /// p.80's other half of the same sentence: a character standing at or below the defeat figure
@@ -552,9 +693,7 @@ public sealed class Combatant
     /// moment they stop being the exception to it.</para>
     /// </summary>
     public Combatant Overcome() =>
-        new(Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, GroupSize, TraitRanks,
-            Defences, DefeatedByEffect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, consciousAtZeroOrLess: false, Powers, RangedPowers, AttackPowers, Holding);
+        new Combatant(this) { ConsciousAtZeroOrLess = false };
 
     /// <summary>
     /// This combatant put out of the fight by <paramref name="effect"/> — p.76's defeat by special
@@ -564,10 +703,7 @@ public sealed class Combatant
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(effect);
 
-        return new Combatant(
-            Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, GroupSize, TraitRanks,
-            Defences, effect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers, Holding);
+        return new Combatant(this) { DefeatedByEffect = effect };
     }
 
     /// <summary>
@@ -590,10 +726,7 @@ public sealed class Combatant
                 + "only by a caller that has gone round it.");
         }
 
-        return new Combatant(
-            Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, GroupSize, TraitRanks,
-            Defences, DefeatedByEffect, Dying, InstantRecoveriesUsed, flaw,
-            Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers, Holding);
+        return new Combatant(this) { SuppressedFlaw = flaw };
     }
 
     /// <summary>
@@ -635,10 +768,7 @@ public sealed class Combatant
                 $"{Name} has {Resolve} Resolve and the spend costs {points}.");
         }
 
-        return new Combatant(
-            Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve - points, GroupSize, TraitRanks,
-            Defences, DefeatedByEffect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers, Holding);
+        return new Combatant(this) { Resolve = Resolve - points };
     }
 
     /// <summary>
@@ -653,11 +783,7 @@ public sealed class Combatant
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(item);
 
-        return new Combatant(
-            Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, GroupSize, TraitRanks,
-            Defences, DefeatedByEffect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers,
-            new HeldItem(item, wonOnPage));
+        return new Combatant(this) { Holding = new HeldItem(item, wonOnPage) };
     }
 
     /// <summary>
@@ -692,11 +818,7 @@ public sealed class Combatant
     /// </summary>
     public Combatant Used() =>
         Holding is { } held
-            ? new Combatant(
-                Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, GroupSize, TraitRanks,
-                Defences, DefeatedByEffect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-                Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers,
-                held with { Used = true })
+            ? new Combatant(this) { Holding = held with { Used = true } }
             : throw new InvalidOperationException(
                 $"{Name} is holding nothing, so there is nothing for them to have used. An attack "
                 + "naming an item its actor does not hold is refused on the ledger before it "
@@ -710,18 +832,12 @@ public sealed class Combatant
     /// is where it went and there is no state for a dropped object.</para>
     /// </summary>
     public Combatant Dropped() =>
-        new(Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, GroupSize, TraitRanks,
-            Defences, DefeatedByEffect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-            Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers,
-            holding: null);
+        new Combatant(this) { Holding = null };
 
     /// <summary>This Minion group with fewer bodies in it.</summary>
     public Combatant WithGroupSize(int groupSize) =>
         Kind == CombatantKind.MinionGroup
-            ? new Combatant(
-                Id, Name, Kind, Side, Edge, FullHealth, CurrentHealth, Resolve, Math.Max(0, groupSize),
-                TraitRanks, Defences, DefeatedByEffect, Dying, InstantRecoveriesUsed, SuppressedFlaw,
-                Size, Invisible, HardTarget, Ready, ConsciousAtZeroOrLess, Powers, RangedPowers, AttackPowers, Holding)
+            ? new Combatant(this) { GroupSize = Math.Max(0, groupSize) }
             : throw new InvalidOperationException($"{Name} is a {Kind}, not a group of Minions.");
 
     private static Combatant Build(

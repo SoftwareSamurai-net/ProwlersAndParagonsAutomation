@@ -280,7 +280,12 @@ public sealed class PlayEnginePropertyTests
         };
         var encounter = new Encounter(_play, new SeededDice(seed), table);
 
-        var state = encounter.Begin(Party(), visibility: Visibility.Poor) with { Table = table };
+        // <b>Challenge Level 2, so the GM's pool holds out to the last of p.85's ten.</b> It opened
+        // on a pool of one per Hero while a defender could not buy a die on their own roll; since
+        // p.84's purchases reach the defence side too, the GM's "extra dice" on an NPC who was just
+        // attacked is paid for instead of refused, and a pool of three ran dry before the
+        // generator's tenth purchase on two seeds. Watched red at Challenge Level 0.
+        var state = encounter.Begin(Party(), challengeLevel: 2, visibility: Visibility.Poor) with { Table = table };
 
         var policy = new RandomPolicy(new SeededDice(seed * 7919));
         var moved = false;
@@ -305,6 +310,9 @@ public sealed class PlayEnginePropertyTests
 
             if (policy.AfterRoll(state, state[actor.Id]) is { } follow)
                 state = StepAndCheck(encounter, state, follow, ref moved);
+
+            // Ch.2 p.33's Luck, on either side of the roll on the table — see the hook's comment.
+            state = StepAndCheck(encounter, state, policy.Lucky(state, state[actor.Id]), ref moved);
 
             // p.85's first purchase, on every turn, naming the next of a Hero's ten on behalf of an
             // NPC — see the hook's own comment for why it is not another branch of the cycle.
@@ -331,8 +339,8 @@ public sealed class PlayEnginePropertyTests
         Assert.Equal(
             [
                 nameof(Attack), nameof(BreakFree), nameof(GrappleIntent), nameof(Hold),
-                nameof(Move), nameof(SpendAdversity), nameof(SpendResolve), nameof(Stabilise),
-                nameof(Toss)
+                nameof(Move), nameof(SpendAdversity), nameof(SpendLuck), nameof(SpendResolve),
+                nameof(Stabilise), nameof(Toss)
             ],
             policy.Emitted.Order(StringComparer.Ordinal));
 
@@ -621,6 +629,9 @@ public sealed class PlayEnginePropertyTests
             // row and the pair opens at Close.
             rangedPowers: new HashSet<string>(StringComparer.Ordinal) { "blast" }))
             .Select((hero, i) => i == 0 ? hero.Carrying("the sword") : hero)
+            // Ch.2 p.33's Luck on one Hero, so both of the page's uses — and the spends of more
+            // dice than are left — are inside the property rather than beside it.
+            .Select((hero, i) => i == 1 ? hero.WithLuck(4) : hero)
             .ToList();
 
         // The control on that construction: exactly one Hero is holding something, so the toss
@@ -640,7 +651,7 @@ public sealed class PlayEnginePropertyTests
                 },
                 // <b>And with a weapon levelled</b>, so p.79's Drop reaches the order of action
                 // inside the property rather than beside it.
-                ["toughness", "agility"], size: 5, ready: true).Carrying("the wand"),
+                ["toughness", "agility"], size: 5, ready: true).Carrying("the wand").WithLuck(3),
 
             // A fifth of their size, which is the band at the other end — and invisible, which p.75
             // makes equivalent to no visibility for whoever is facing them.

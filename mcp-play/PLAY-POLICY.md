@@ -82,6 +82,21 @@ bought one for them would be the GM paying to help the party. **A group of Minio
 and four of the ten still refuse one**, because p.73 gives a Minion group no Edge and p.77 gives it
 no Health — the last table's second paragraph says which four and why.
 
+**Luck is anybody's who bought it.** Ch.2 p.33 gives a character with the Luck Power a pool of dice
+equal to its rank, and the state answers it as `luck` beside `resolve` (absent for a character with
+none). The pool is full when the fight starts — an encounter here is its own issue — and spent for
+good once spent. `spend_luck` takes `dice` (at least one, no more than are left) and spends them on
+the roll on the table, which must be the actor's own attack or their defence against one: on their
+own side, as more dice; or, with `"oppose": true`, rolled separately with their successes taken off
+the other side's roll, never below none. Like Resolve it takes no action. The Control Pro (Luck on
+somebody else) and the Unbelievable Pro (lucky breaks bought with Luck) are **not applied**.
+
+**Either side of the roll may buy on it.** p.84's `extra_dice` and `reroll` are offered on "a
+challenge roll … once the dice are already down", and a defence roll is one (pp.73, 75): so the
+**target** of the attack on the table may buy dice or a reroll on their own defence — a Hero out of
+their Resolve, or the GM for an NPC through `anything_resolve_can`. What the attack did is decided
+again from the new count, exactly as when the attacker buys.
+
 ## Whose game is this: the table comes with the sheets
 
 **Hand this server the characters as their campaign exported them and the house rules come with
@@ -214,6 +229,7 @@ every answer beside the figures.
 | `standard` | The default. Each side seizes the initiative when the other looks faster on Edge, and answers a point spent against it on the previous page with a reroll of its own. |
 | `min_max` | Both sides exploit the rules: dice priced against the shortfall, a reroll where the dice cannot reach, a seized initiative that moves the order, team attacks between adjacent allies, and all-out only where the counterattack could not put them down. |
 | `reckless` | All-out on every page and never a point spent on staying alive — not a way anybody plays, but the upper bound the other three sit under. |
+| `considered` | Every legal attack scored on the real odds against the defence the target would choose — each attack Power on its own row, Stun, Ensnare and Mind Control declared as the special effects they are, all-out priced by the counterattack it invites, an area attack where the Power was bought with Area/Burst — and Resolve, Adversity and Luck spent on **both** sides of the roll wherever they change the outcome: a miss into a hit, damage into a defeat, an effect stretched to a defeat, or on defence a hit into a miss. A defender the dice cannot save buys instant recovery. It is the only style that answers on the defence roll, and the only one that throws anything but its best-ranked Trait. |
 
 **`narrative` is refused by name, and that is a decision rather than a gap.** It means the Villain
 acting befitting their character, with their Flaws coming up — and a seed cannot fake it: **nothing
@@ -584,6 +600,18 @@ of the ten too** — the last table of this document says so, row by row, and is
 that from. **Nothing a spend can produce carries a `not yet implemented` line any more**, and no
 table setting does either. What still does is one clause of one applied rule: p.77's Minion group
 bonus, above.
+
+**Stun, Ensnare and Mind Control now do what their own pages say** (Ch.2 pp.28, 35, 42), on top
+of p.76's clock and defeat. A character under **Stun** can take no action but `break_free` and has
+no active defence; one under **Ensnare** can take no physical action — no attack on a physical row,
+no move, grapple, toss or first aid — but may hold an action or attack with a Mental Power, and has
+no active defence; one under **Mind Control** takes no action of their own but `break_free`, and
+keeps their active defence — what the controller makes them do is yours to narrate, and this engine
+chooses nothing for them. An effect's pages now come off **at the end of its source's turn**, the
+turn it went on not counted, as p.76's worked example counts them; an effect whose source has no
+turn on a page loses that page when the page ends. Send the effect's printed name — `"Stun"`,
+`"Ensnare"`, `"Mind Control"` — as the attack's `effect`; any other name is a clock and nothing
+else.
 
 That does not make every spend a spend that always happens. A resolved spend still refuses on the
 ledger when the fight is not in a state for it — no roll on the table, nobody down under an effect,

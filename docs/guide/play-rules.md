@@ -10,7 +10,7 @@ Read before touching `data/rules/play/`. This is the rules for *resolving an act
 
 ## What is in here, and what reads it
 
-`data/rules/play/` holds the play rules as verified data: the whole of the book's play block, Chapters 3 to 5, printed pp.67–86 — and two files that are not from the play block at all. Seven files.
+`data/rules/play/` holds the play rules as verified data: the whole of the book's play block, Chapters 3 to 5, printed pp.67–86 — and three files that are not from the play block at all. Eight files.
 
 | File | Holds |
 |---|---|
@@ -21,6 +21,7 @@ Read before touching `data/rules/play/`. This is the rules for *resolving an act
 | `resolve.json` | Every mechanic printed in Ch.5 Resolve and Adversity, pp.83–86 |
 | `equipment.json` | Ch.6 Equipment, **pp.87–90 only**: the Gear Limit, its close‑combat exception, the options for raising it, how a Weapon Bonus is added to a roll, and the three weapons tables — sixty‑three rows |
 | `environment.json` | Every mechanic printed in Ch.7 Environment, pp.105–109 — twenty‑seven entries and ten tables, ninety‑four rows between them. Disasters, energy, falling, hostile environments, suffocation, swimming, leaping, lifting, scorching, smashing, damaging cover, scenery as weapons, massive objects and toxins |
+| `power_effects.json` | Ch.2 Characters, **four Powers' play effects only**: Luck's pool and its two uses (p.33), and what Ensnare, Mind Control and Stun take away from the character under them (pp.28, 35, 42). Not the Powers themselves — those are `powers.json`'s, for building — and not Luck's Control or Unbelievable Pros |
 
 **`environment.json` is the whole of its chapter, and that is the difference between it and the file above it.** Ch.6 is nineteen pages of things a character *buys*, four of which a fight has to reach; Ch.7 is five pages of things that happen *to* a character, every one of which resolves during a fight — so the same question that admitted four pages of Chapter 6 admits all of Chapter 7. It is one file rather than two: the chapter's own opening names toxins alongside disasters and hostile environments as one subject, and `gritty.json` is split from `combat.json` because its entries are settings a table takes *before* play, which nothing here is. A second file would double the header, page‑range and heading guards while narrowing nothing, since both halves would carry the same pp.105–110 bound.
 
@@ -121,7 +122,7 @@ Two properties are load-bearing. The walk carries a **positive control** on itse
 
 **What the walk cannot see is a field whose value is null**, since a null leaf and an optional shape an entry does not use are the same thing to reflection. `arduous_exchanges_max` is the only one, and it is asserted by name.
 
-Every entry also carries a `source_ref` in the existing spelling (`"Ultimate Edition, Ch.3 Action, p.67"`) naming a page in its **own** chapter — 67–72 for the two Chapter 3 files, 73–82 for `combat.json` and `gritty.json`, 83–86 for `resolve.json`, 87–104 for `equipment.json`, 105–110 for `environment.json` — or p.7 for the Glossary's rounding rule. `EverySourceRefNamesAPageInItsOwnChapterOrTheGlossary` reads the bound per file rather than per directory, because one 67–86 window across the store would accept a Chapter 4 page in either chapter's file and a Chapter 3 page in Chapter 5's.
+Every entry also carries a `source_ref` in the existing spelling (`"Ultimate Edition, Ch.3 Action, p.67"`) naming a page in its **own** chapter — 67–72 for the two Chapter 3 files, 73–82 for `combat.json` and `gritty.json`, 83–86 for `resolve.json`, 87–104 for `equipment.json`, 105–110 for `environment.json`, 13–65 for `power_effects.json` — or p.7 for the Glossary's rounding rule. `EverySourceRefNamesAPageInItsOwnChapterOrTheGlossary` reads the bound per file rather than per directory, because one 67–86 window across the store would accept a Chapter 4 page in either chapter's file and a Chapter 3 page in Chapter 5's.
 
 **Chapter 4's and Chapter 5's entries carry a `printed_under` as well, and it is checked against the corpus rather than against a constant.** A page in a six‑page chapter is a wide target; the heading the mechanic was transcribed from is a narrow one. `EveryEntryNamesAHeadingPrintedOnThePageItCites` requires the value to be a heading the extractor found *on that page* of `ch05-resolve-and-adversity.json`, so a wrong page and a wrong heading both fail, and the field is exempt from the canonical walk only because that check is the stronger of the two.
 

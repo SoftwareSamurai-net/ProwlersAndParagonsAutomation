@@ -106,7 +106,7 @@ public static class CombatantFactory
         var rangedPowers = RangedPowersOn(sheet, rules);
         var attackPowers = AttackPowersOn(sheet, rules);
 
-        return kind switch
+        var combatant = kind switch
         {
             CombatantKind.Hero => Combatant.Hero(
                 id ?? name, name, edge, health, derived.CalculateResolve(sheet), traits, defences,
@@ -123,7 +123,57 @@ public static class CombatantFactory
                 size, invisible, powers, hardTarget, rangedPowers, ready, attackPowers),
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of combatant.")
         };
+
+        return combatant
+            .WithLuck(LuckDiceOn(sheet, traits))
+            .WithPowerKinds(MentalPowersOn(sheet, rules), AreaPowersOn(sheet));
     }
+
+    /// <summary>The Power id p.33's Luck is bought under.</summary>
+    private const string LuckPowerId = "luck";
+
+    /// <summary>
+    /// Ch.2 p.33's Luck pool: "a number of Luck dice equal to your Luck rank at the start of every
+    /// issue" — the Power's effective rank, read as full at the start of the fight because an
+    /// encounter has no issue around it (<c>power_effects.json</c>'s <c>luck</c> says so in its
+    /// <c>ambiguity</c>). A sheet without the Power has none.
+    /// </summary>
+    private static int LuckDiceOn(CharacterSheet sheet, IReadOnlyDictionary<string, int> traits) =>
+        sheet.SelectedPowers.Any(p => string.Equals(p.PowerId, LuckPowerId, StringComparison.Ordinal))
+            ? Math.Max(0, traits.GetValueOrDefault(LuckPowerId))
+            : 0;
+
+    /// <summary>
+    /// Ch.2's own category for a Power that works on a mind — which row of p.75's table a Mental
+    /// Power attack such as Mind Control is made on. Spelled here for the reason
+    /// <see cref="AttackPowerCategory"/> is.
+    /// </summary>
+    private const string MentalPowerCategory = "Mental";
+
+    /// <summary>Every Power on the sheet whose Ch.2 category is <see cref="MentalPowerCategory"/>.</summary>
+    private static HashSet<string> MentalPowersOn(CharacterSheet sheet, RulesRepository rules) =>
+        new(sheet.SelectedPowers
+                .Select(power => power.PowerId)
+                .Where(id => string.Equals(
+                    rules.GetPower(id)?.Category, MentalPowerCategory, StringComparison.OrdinalIgnoreCase)),
+            StringComparer.Ordinal);
+
+    /// <summary>
+    /// The Pro that lets a Power cover an area (Ch.2's Area/Burst, either variant), and so the one
+    /// thing that entitles an attack with that Power to p.77's area rules.
+    /// </summary>
+    private const string AreaProId = "area_burst";
+
+    /// <summary>
+    /// Every Power on the sheet bought with <see cref="AreaProId"/>. The engine does not refuse an
+    /// <see cref="Attack.Area"/> made without it — the caller's word stands, as it does for every
+    /// declaration on an attack — so this is what a policy that wants to choose honestly reads.
+    /// </summary>
+    private static HashSet<string> AreaPowersOn(CharacterSheet sheet) =>
+        new(sheet.SelectedPowers
+                .Where(power => power.Pros.Any(pro => string.Equals(pro.Id, AreaProId, StringComparison.Ordinal)))
+                .Select(power => power.PowerId),
+            StringComparer.Ordinal);
 
     /// <summary>
     /// Every Power id on the sheet, <b>whatever rank the character engine gives it</b>.

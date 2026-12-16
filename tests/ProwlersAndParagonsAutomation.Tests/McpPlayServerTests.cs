@@ -4423,6 +4423,9 @@ public sealed class McpPlayServerTests
                 PlayRulesRepository.CombatFile => _play.GetCombat(id).SourceRef,
                 PlayRulesRepository.GrittyFile => _play.GetGritty(id).SourceRef,
                 PlayRulesRepository.ResolveFile => _play.GetResolve(id).SourceRef,
+                PlayRulesRepository.EquipmentFile => _play.GetEquipment(id).SourceRef,
+                PlayRulesRepository.EnvironmentFile => _play.GetEnvironment(id).SourceRef,
+                PlayRulesRepository.PowerEffectsFile => _play.GetPowerEffect(id).SourceRef,
                 var other => throw new InvalidOperationException($"Unknown play rules file {other}.")
             };
         }
@@ -6052,7 +6055,7 @@ public sealed class McpPlayServerTests
     [
         "style", "targeting", "unfair", "unfair_threshold", "attack_forms", "defences",
         "defeated_by", "mean_pages_survived", "defence_traits_unread", "land_rate", "hold_rate",
-        "by_combatant", "by_side", "mano_a_mano", "standard", "min_max", "reckless",
+        "by_combatant", "by_side", "mano_a_mano", "standard", "min_max", "reckless", "considered",
         "weakest", "strongest", "highest_threat", "narrative",
 
         // The two spellings the defeat figure takes, which the document draws the distinction

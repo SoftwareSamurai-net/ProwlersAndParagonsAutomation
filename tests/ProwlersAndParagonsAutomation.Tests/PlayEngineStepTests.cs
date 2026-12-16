@@ -4517,7 +4517,7 @@ public sealed class PlayEngineStepTests
     /// <summary>
     /// The same fight twice: 4d of Mind Control for 4 successes against 2d of Willpower for 1, which
     /// is 3 net and — half of it, rounding the way p.7 rounds — 2 pages of effect on a target with 2
-    /// Health left, so the effect defeats them. Then two pages pass.
+    /// Health left, so the effect defeats them. Then the page ends, and two more with it.
     /// </summary>
     private EncounterState Hold(bool buying)
     {
@@ -4549,8 +4549,12 @@ public sealed class PlayEngineStepTests
 
         if (buying) state = encounter.Step(state, new SpendResolve("hero", ResolveSpend.KeepingHold)).State;
 
+        // p.76 times the effect by the Hero's turns, and the page it went on is not counted: two
+        // pages after this one, it runs out (or would, unkept). The two pages close with nobody
+        // having taken a turn on them, so each comes off when its page ends instead.
         state = encounter.Step(state, new EndTurn("hero")).State;
         state = encounter.Step(state, new EndTurn("villain")).State;
+        state = encounter.Step(state, new EndPage("")).State;
         state = encounter.Step(state, new EndPage("")).State;
         state = encounter.Step(state, new EndPage("")).State;
 
@@ -5591,6 +5595,7 @@ public sealed class PlayEngineStepTests
                 PlayRulesRepository.ResolveFile => _play.GetResolve(id).SourceRef,
                 PlayRulesRepository.EquipmentFile => _play.GetEquipment(id).SourceRef,
                 PlayRulesRepository.EnvironmentFile => _play.GetEnvironment(id).SourceRef,
+                PlayRulesRepository.PowerEffectsFile => _play.GetPowerEffect(id).SourceRef,
                 var other => throw new InvalidOperationException($"Unknown play rules file {other}.")
             };
         }

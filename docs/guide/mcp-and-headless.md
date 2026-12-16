@@ -357,7 +357,7 @@ lives there, and nothing about it is repeated here.
   a real lopsided report as the control that it is the predicate the report calls.
 - **`run_matrix` is the same measurement across every simulated style and every matchup, as one
   table.** Rows are the party against the opposition and each Hero alone against it; columns are the
-  four styles; each cell is a win rate, an `unfair` flag, a draw rate, the mean pages and its own
+  five styles; each cell is a win rate, an `unfair` flag, a draw rate, the mean pages and its own
   block of seeds. It refuses fewer than 100 runs a cell because every cell carries a verdict, and it
   caps the *whole table* rather than each cell — there is no progress and no cancel over this
   transport, so what matters is how long the one call takes and twenty cells at a safe size each

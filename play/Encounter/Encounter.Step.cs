@@ -30,6 +30,7 @@ public sealed partial class Encounter
             Stabilise steady => ResolveStabilise(state, steady, lines),
             SpendResolve spend => ResolveResolveSpend(state, spend, lines),
             SpendAdversity spend => ResolveAdversitySpend(state, spend, lines),
+            SpendLuck luck => ResolveLuckSpend(state, luck, lines),
             EndTurn => ResolveEndTurn(state, lines),
             EndPage => ResolveEndPage(state, lines),
             _ => RefuseUnknownIntent(state, intent, lines)
@@ -80,6 +81,7 @@ public sealed partial class Encounter
         if (NotTheirTurn(state, attack.Actor, lines)) return state;
         if (OutOfTheFight(state, attack.Actor, "actor", lines)) return state;
         if (OutOfTheFight(state, attack.Target, "target", lines)) return state;
+        if (ConditionForbids(state, attack.Actor, attack.Type != AttackType.MentalPower, lines)) return state;
         if (GrappleForbids(state, attack.Actor, null, lines)) return state;
 
         var actor = state[attack.Actor];
@@ -173,7 +175,8 @@ public sealed partial class Encounter
         var resolved = new ResolvedAttack(
             actor.Id, target.Id, pool, attackRoll.Successes, defenceRoll.Successes,
             target, state.Effects, attack.Effect, attack.Area, attack.Damage, rank,
-            attackRoll.Faces, attack.Team, attack.TraitId, attack.Type, defenceIsActive);
+            attackRoll.Faces, attack.Team, attack.TraitId, attack.Type, defenceIsActive,
+            defencePool, defenceRoll.Faces);
 
         if (attack.Team) after = after with { TeamAttacked = [.. after.TeamAttacked, target.Id] };
 
@@ -1652,6 +1655,10 @@ public sealed partial class Encounter
     private bool NoActiveDefenceAgainst(
         EncounterState state, Combatant target, string attacker, List<LedgerLine> lines)
     {
+        // Ch.2's Stun and Ensnare, through p.75's own list. Before the grapples, which ask a
+        // narrower question of the same list.
+        if (ConditionTakesActiveDefences(state, target, lines)) return true;
+
         var held = state.Grapples.FirstOrDefault(g =>
             g.Move == GrappleMove.Hold
             && g.Kind == GrappleKind.Full
@@ -1889,7 +1896,7 @@ public sealed partial class Encounter
 
         var effects = state.Effects
             .Where(e => !ReferenceEquals(e, existing))
-            .Append(new SpecialEffect(target.Id, actor.Id, effect, duration))
+            .Append(new SpecialEffect(target.Id, actor.Id, effect, duration, StartedOnPage: state.Page))
             .ToList();
 
         lines.Add(new LedgerLine(
@@ -2068,6 +2075,7 @@ public sealed partial class Encounter
     {
         if (NotTheirTurn(state, move.Actor, lines)) return state;
         if (OutOfTheFight(state, move.Actor, "actor", lines)) return state;
+        if (ConditionForbids(state, move.Actor, physical: true, lines)) return state;
         if (GrappleForbids(state, move.Actor, null, lines)) return state;
 
         var actor = state[move.Actor];
@@ -2115,6 +2123,7 @@ public sealed partial class Encounter
     {
         if (NotTheirTurn(state, hold.Actor, lines)) return state;
         if (OutOfTheFight(state, hold.Actor, "actor", lines)) return state;
+        if (ConditionForbids(state, hold.Actor, physical: false, lines)) return state;
         if (GrappleForbids(state, hold.Actor, null, lines)) return state;
 
         var entry = _play.GetCombat("holding_an_action");
@@ -2132,6 +2141,7 @@ public sealed partial class Encounter
         if (NotTheirTurn(state, grapple.Actor, lines)) return state;
         if (OutOfTheFight(state, grapple.Actor, "actor", lines)) return state;
         if (OutOfTheFight(state, grapple.Target, "target", lines)) return state;
+        if (ConditionForbids(state, grapple.Actor, physical: true, lines)) return state;
         if (GrappleForbids(state, grapple.Actor, grapple.Move, lines)) return state;
 
         var entry = _play.GetCombat("grappling");
@@ -2561,6 +2571,7 @@ public sealed partial class Encounter
     {
         if (NotTheirTurn(state, toss.Actor, lines)) return state;
         if (OutOfTheFight(state, toss.Actor, "actor", lines)) return state;
+        if (ConditionForbids(state, toss.Actor, physical: true, lines)) return state;
         if (GrappleForbids(state, toss.Actor, null, lines)) return state;
 
         var actor = state[toss.Actor];
@@ -2758,7 +2769,7 @@ public sealed partial class Encounter
         var entry = _play.GetResolve("spend_challenge_roll_dice");
         var spend = entry.Spend!;
 
-        if (state.LastAttack is not { } last || !string.Equals(last.Actor, actor.Id, StringComparison.Ordinal))
+        if (state.LastAttack is not { } last || SideOf(last, actor.Id) is not { } side)
         {
             return Refuse(state, actor.Id, entry.Id, entry.SourceRef, lines,
                 $"{actor.Name} has no roll on the table to buy dice for");
@@ -2785,30 +2796,68 @@ public sealed partial class Encounter
 
         var roll = _counter.Roll(extra, _dice);
 
+        var (before, pool) = side == RollSide.Attack
+            ? (last.AttackSuccesses, last.AttackPool)
+            : (last.DefenceSuccesses, last.DefencePool);
+
         lines.Add(new LedgerLine(
             state.Page, actor.Id, entry.Id, entry.SourceRef,
             Paid(actor, cost, fromAdversity)
-            + $" for {extra} more dice after the roll, scoring "
-            + $"{roll.Successes} more: {last.AttackSuccesses} becomes {last.AttackSuccesses + roll.Successes}, "
-            + $"and the roll on the table is now {last.AttackPool + extra}d"));
+            + $" for {extra} more dice after the {(side == RollSide.Attack ? "" : "defence ")}roll, scoring "
+            + $"{roll.Successes} more: {before} becomes {before + roll.Successes}, "
+            + $"and the roll on the table is now {pool + extra}d"));
 
         // <b>The faces go on the roll beside the successes, because they are one roll.</b>
         // `includes_dice_bought_with_resolve` says a bought die is one of the roll's own, which is
         // why the pool grows; its face is the same claim from the other side. p.79 explodes the
         // roll's sixes, and a six a Hero paid for that was not on `AttackFaces` was a six the
         // purchase could not see.
-        var improved = last with
-        {
-            AttackPool = last.AttackPool + extra,
-            AttackSuccesses = last.AttackSuccesses + roll.Successes,
-            AttackFaces = [.. last.AttackFaces, .. roll.Faces]
-        };
+        var improved = AddToSide(last, side, extra, roll);
 
         var after = Charge(state, actor, cost, fromAdversity);
-        after = ReapplyLastAttack(after, improved, lines);
-
-        return after with { LastAttack = improved };
+        return ReapplyLastAttack(after, improved, lines);
     }
+
+    /// <summary>Which half of a contested roll a character threw: the attack, or the defence against it.</summary>
+    private enum RollSide
+    {
+        Attack,
+        Defence
+    }
+
+    /// <summary>
+    /// Which side of the roll on the table this character is on, or null where it does not involve
+    /// them.
+    ///
+    /// <para><b>The defender's side is new, and p.84 is why.</b> Its two purchases are offered on "a
+    /// challenge roll … once the dice are already down", p.73 calls every roll a challenge roll and
+    /// p.75 makes the defence the threshold the attack is measured against — so the target's defence
+    /// roll is one too, and the engine used to refuse a Hero who wanted to buy a die on it as having
+    /// "no roll on the table". Ch.2 p.33 says the same of Luck in so many words: "either side of any
+    /// challenge roll that involves you".</para>
+    /// </summary>
+    private static RollSide? SideOf(ResolvedAttack last, string id) =>
+        string.Equals(last.Actor, id, StringComparison.Ordinal) ? RollSide.Attack
+        : string.Equals(last.Target, id, StringComparison.Ordinal) ? RollSide.Defence
+        : null;
+
+    private static string SideName(RollSide side) => side == RollSide.Attack ? "attack" : "defence";
+
+    /// <summary>The roll on the table with more dice thrown on one side of it, faces and all.</summary>
+    private static ResolvedAttack AddToSide(ResolvedAttack last, RollSide side, int dice, RollResult roll) =>
+        side == RollSide.Attack
+            ? last with
+            {
+                AttackPool = last.AttackPool + dice,
+                AttackSuccesses = last.AttackSuccesses + roll.Successes,
+                AttackFaces = [.. last.AttackFaces, .. roll.Faces]
+            }
+            : last with
+            {
+                DefencePool = last.DefencePool + dice,
+                DefenceSuccesses = last.DefenceSuccesses + roll.Successes,
+                DefenceFaces = [.. last.DefenceFaces ?? [], .. roll.Faces]
+            };
 
     /// <summary>
     /// Takes the price out of whichever pool is paying: a Hero's Resolve, or the GM's Adversity.
@@ -2895,10 +2944,16 @@ public sealed partial class Encounter
         var entry = _play.GetResolve("spend_reroll_challenge_roll");
         var floor = _play.GetResolve("reroll_floor");
 
-        if (state.LastAttack is not { } last || !string.Equals(last.Actor, actor.Id, StringComparison.Ordinal))
+        if (state.LastAttack is not { } last || SideOf(last, actor.Id) is not { } side)
         {
             return Refuse(state, actor.Id, entry.Id, entry.SourceRef, lines,
                 $"{actor.Name} has no challenge roll on the table to pick back up");
+        }
+
+        if (side == RollSide.Defence && last.DefencePool < 1)
+        {
+            return Refuse(state, actor.Id, entry.Id, entry.SourceRef, lines,
+                $"{actor.Name} threw no dice against this attack, so there is no defence roll to pick back up");
         }
 
         var cost = entry.Spend!.CostResolve!.Value;
@@ -2919,43 +2974,68 @@ public sealed partial class Encounter
 
         if (!fromAdversity && CannotAfford(state, actor, cost, entry.Id, entry.SourceRef, lines)) return state;
 
-        var roll = _counter.Roll(last.AttackPool, _dice);
+        var (pool, first) = side == RollSide.Attack
+            ? (last.AttackPool, last.AttackSuccesses)
+            : (last.DefencePool, last.DefenceSuccesses);
 
+        var roll = _counter.Roll(pool, _dice);
+
+        // "Worse" is the roller's own word: fewer successes on whichever side they threw, so the
+        // floor is the same Max for a defender as for an attacker.
         var kept = floor.RerollFloor!.KeepTheFirstRollIfTheRerollIsWorse
-            ? Math.Max(last.AttackSuccesses, roll.Successes)
+            ? Math.Max(first, roll.Successes)
             : roll.Successes;
 
         lines.Add(new LedgerLine(
             state.Page, actor.Id, entry.Id, entry.SourceRef,
             Paid(actor, cost, fromAdversity)
-            + $" to reroll {last.AttackPool}d: {roll.Successes} "
-            + $"against the first {last.AttackSuccesses}, keeping {kept}"));
+            + $" to reroll {(side == RollSide.Attack ? "" : "the defence's ")}{pool}d: {roll.Successes} "
+            + $"against the first {first}, keeping {kept}"));
 
         // <b>The faces follow whichever roll is kept, because the faces are that roll's.</b> p.85's
         // floor discards the reroll when it comes up worse, and the first roll's faces are then the
         // ones on the table; where the reroll stands, the dice it threw away are gone with it. An
         // engine that moved the count and left the faces alone let p.79's explosion reroll the sixes
         // of a roll nobody is looking at any more.
-        var improved = last with
-        {
-            AttackSuccesses = kept,
-            AttackFaces = kept == roll.Successes ? roll.Faces : last.AttackFaces
-        };
+        var improved = side == RollSide.Attack
+            ? last with
+            {
+                AttackSuccesses = kept,
+                AttackFaces = kept == roll.Successes ? roll.Faces : last.AttackFaces
+            }
+            : last with
+            {
+                DefenceSuccesses = kept,
+                DefenceFaces = kept == roll.Successes ? roll.Faces : last.DefenceFaces
+            };
 
         var after = Charge(state, actor, cost, fromAdversity);
-        after = ReapplyLastAttack(after, improved, lines);
-
-        return after with { LastAttack = improved };
+        return ReapplyLastAttack(after, improved, lines);
     }
 
+    /// <summary>
+    /// The roll on the table, decided again from where the target stood before it — and left on the
+    /// table as <see cref="EncounterState.LastAttack"/>, so the next purchase starts from this one.
+    ///
+    /// <para><b>The target's pools are carried forward rather than rewound.</b> The outcome is
+    /// recomputed from <see cref="ResolvedAttack.TargetBefore"/>, which is the target as the attack
+    /// found them — and a defender who has since paid Resolve or Luck for a die on their own roll
+    /// would otherwise have that payment handed back by the very recomputation it bought. Nothing
+    /// else is carried: what the attack did is exactly what is being decided again.</para>
+    /// </summary>
     private EncounterState ReapplyLastAttack(
         EncounterState state, ResolvedAttack resolved, List<LedgerLine> lines)
     {
+        resolved = resolved with
+        {
+            TargetBefore = resolved.TargetBefore.WithPoolsOf(state[resolved.Target])
+        };
+
         var attack = new Attack(
             resolved.Actor, resolved.Target, "(already rolled)", resolved.Damage, resolved.Type,
             Effect: resolved.Effect, Area: resolved.Area);
 
-        return ApplyAttackOutcome(state, attack, resolved, lines);
+        return ApplyAttackOutcome(state, attack, resolved, lines) with { LastAttack = resolved };
     }
 
     /// <summary>
@@ -3552,9 +3632,7 @@ public sealed partial class Encounter
         };
 
         var after = Charge(state, actor, rule.CostResolveToMakeSixesExplode, fromAdversity);
-        after = ReapplyLastAttack(after, improved, lines);
-
-        return after with { LastAttack = improved };
+        return ReapplyLastAttack(after, improved, lines);
     }
 
     /// <summary>
@@ -3941,6 +4019,7 @@ public sealed partial class Encounter
     private EncounterState ResolveStabilise(EncounterState state, Stabilise steady, List<LedgerLine> lines)
     {
         if (NotTheirTurn(state, steady.Actor, lines)) return state;
+        if (ConditionForbids(state, steady.Actor, physical: true, lines)) return state;
 
         var entry = _play.GetGritty("gritty_fatal_damage");
         var fatal = entry.FatalDamage!;
@@ -4457,6 +4536,8 @@ public sealed partial class Encounter
         var entry = _play.GetCombat("pages_and_turns");
         var index = state.TurnIndex + 1;
 
+        if (state.Current is { } ending) state = TickTheEffectsOf(state, ending.Id, lines);
+
         if (index < state.TurnOrder.Count) return state with { TurnIndex = index, LastAttack = null };
 
         lines.Add(new LedgerLine(
@@ -4476,6 +4557,11 @@ public sealed partial class Encounter
 
         var effects = new List<SpecialEffect>();
 
+        // Whose turns ended on the page now closing: their effects have already lost this page, at
+        // the end of their turn (TickTheEffectsOf), and must not lose it twice.
+        var ended = state.TurnOrder.Take(Math.Min(state.TurnIndex, state.TurnOrder.Count))
+            .ToHashSet(StringComparer.Ordinal);
+
         foreach (var effect in state.Effects)
         {
             // p.76's keeping_hold: a kept effect is no longer measured in pages. It lasts to the end
@@ -4487,6 +4573,16 @@ public sealed partial class Encounter
                     $"{effect.Name} on {state[effect.Target].Name} does not run out: it has been "
                     + $"kept, and lasts to {keeping.KeepingHold!.ExtendsTo}"));
 
+                effects.Add(effect);
+                continue;
+            }
+
+            // p.76 times an effect by its source's turns. One the source's own turn has already
+            // counted, or that was put on during this page, keeps this page; only an effect whose
+            // source had no turn to end on it — out of the order, forfeited, or a page closed early —
+            // loses the page here instead.
+            if (ended.Contains(effect.Source) || effect.StartedOnPage >= state.Page)
+            {
                 effects.Add(effect);
                 continue;
             }

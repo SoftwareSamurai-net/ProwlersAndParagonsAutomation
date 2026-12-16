@@ -19,8 +19,20 @@ namespace ProwlersAndParagonsAutomation.Play.Encounter;
 /// scene", which is past the end of the encounter this engine is stepping, so
 /// <see cref="Encounter.Step"/> stops ticking it down.</para>
 /// </param>
+/// <param name="StartedOnPage">
+/// The page the effect was last put on — started, or stacked by a fresh hit.
+///
+/// <para><b>It is what lets the clock run on p.76's own schedule.</b> An effect "expire[s] at the
+/// end of your turn to act on that page" — the source's turn — and the worked example beside it
+/// leaves the turn the effect was put on out of the count: three pages, less two broken off,
+/// leaves Parthian "free after Heartbreaker's next turn to act". So a page comes off at the end of
+/// each of the source's turns after the one it started on, and only an effect whose source had no
+/// turn on a page loses that page when the page ends. Zero, the default, is a page before any
+/// fight's first, which is what an effect built by hand means.</para>
+/// </param>
 public sealed record SpecialEffect(
-    string Target, string Source, string Name, int RemainingPages, int KeptScenes = 0);
+    string Target, string Source, string Name, int RemainingPages, int KeptScenes = 0,
+    int StartedOnPage = 0);
 
 /// <summary>How far apart two combatants are, in the three classes p.73 prints.</summary>
 public enum RangeBand
@@ -137,6 +149,16 @@ public sealed record DefencePenalty(int UntilPage, bool ActiveOnly);
 /// p.87 calls the sum the maximum effective rank — so this is what answers a cover's Structure and
 /// what p.78's knockback throws a target by. See <c>Encounter.GearLimited</c>.</para>
 /// </param>
+/// <param name="DefencePool">
+/// The dice the target threw in their own defence, including any they bought afterwards.
+///
+/// <para><b>It is kept because p.73 and p.75 make the defence roll a challenge roll too</b>, and
+/// p.84's two purchases are offered on "a challenge roll" with no word about whose. A defender who
+/// buys a die or a reroll after the dice are down needs the pool they rolled, exactly as the
+/// attacker does — and Ch.2 p.33's Luck says the same of "either side of any challenge roll that
+/// involves you".</para>
+/// </param>
+/// <param name="DefenceFaces">The faces of that roll, for the reason <c>AttackFaces</c> keeps them.</param>
 public sealed record ResolvedAttack(
     string Actor,
     string Target,
@@ -153,7 +175,9 @@ public sealed record ResolvedAttack(
     bool Team,
     string TraitId,
     AttackType Type,
-    bool DefenceWasActive);
+    bool DefenceWasActive,
+    int DefencePool = 0,
+    IReadOnlyList<int>? DefenceFaces = null);
 
 /// <summary>
 /// The whole of a fight at one instant, immutable.
