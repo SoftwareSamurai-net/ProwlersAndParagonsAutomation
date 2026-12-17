@@ -1988,6 +1988,12 @@ public sealed class PlayTools
                 combatant = combatant.WithTheme(theme);
             }
 
+            if (entry is JsonObject fields
+                && !TryReadPhysicalOrEnergy(fields, $"Combatant {position}'s", combatant, out combatant, out problem))
+            {
+                return false;
+            }
+
             if (entry["alternate_form"] is { } other
                 && !TryReadAlternateForm(other, position, rung, combatant, size, invisible, hardTarget, ready,
                     out combatant, out problem))
@@ -2074,6 +2080,9 @@ public sealed class PlayTools
             form = form.WithTheme(theme);
         }
 
+        if (!TryReadPhysicalOrEnergy(other, $"Combatant {position}'s other form's", form, out form, out problem))
+            return false;
+
         var (shared, formShared) = Encounter.SharingResolve(now, form);
 
         combatant = shared.WithFormSwap(new FormSwap(
@@ -2094,6 +2103,80 @@ public sealed class PlayTools
     /// <para><b>Anything misspelled is refused rather than ignored</b>: a theme that quietly lost a
     /// move would be measured as the GM's and be something else.</para>
     /// </summary>
+    /// <summary>
+    /// p.26's two words, which no sheet carries: <c>deflects</c> (<c>physical</c>, <c>energy</c> or
+    /// <c>both</c>), the kind of ranged attack this character's Deflection was bought for, and
+    /// <c>attack_kinds</c>, which of this character's attacks are physical and which energy, by Power
+    /// or Trait id or a held weapon's name. The caller's word, like the size and the light; an
+    /// attack it names no kind for is one no Deflection answers.
+    /// </summary>
+    private static bool TryReadPhysicalOrEnergy(
+        JsonObject entry, string whose, Combatant now, out Combatant combatant, out JsonObject problem)
+    {
+        combatant = now;
+        problem = new JsonObject();
+
+        static PhysicalOrEnergy? Kind(JsonNode? node) =>
+            (node as JsonValue)?.TryGetValue<string>(out var text) == true
+                ? text.Trim().ToLowerInvariant() switch
+                {
+                    "physical" => PhysicalOrEnergy.Physical,
+                    "energy" => PhysicalOrEnergy.Energy,
+                    _ => null
+                }
+                : null;
+
+        if (entry["deflects"] is { } deflectsNode)
+        {
+            var both = (deflectsNode as JsonValue)?.TryGetValue<string>(out var text) == true
+                && string.Equals(text.Trim(), "both", StringComparison.OrdinalIgnoreCase);
+
+            var single = Kind(deflectsNode);
+
+            if (!both && single is null)
+            {
+                problem = Problem("BAD_DEFLECTS",
+                    $"{whose} \"deflects\" is not \"physical\", \"energy\" or \"both\". p.26 has "
+                    + "Deflection bought for one kind of ranged attack, or for both at twice the price.");
+                return false;
+            }
+
+            combatant = combatant.WithDeflects(both
+                ? new HashSet<PhysicalOrEnergy> { PhysicalOrEnergy.Physical, PhysicalOrEnergy.Energy }
+                : new HashSet<PhysicalOrEnergy> { single!.Value });
+        }
+
+        if (entry["attack_kinds"] is { } kindsNode)
+        {
+            const string Shape = " Pass {\"blast\": \"energy\", \"ensnare\": \"physical\"}: each attack's Power "
+                + "or Trait id, or a held weapon's name, and whether it is physical or energy (p.26).";
+
+            if (kindsNode is not JsonObject kinds)
+            {
+                problem = Problem("BAD_ATTACK_KINDS", $"{whose} \"attack_kinds\" is not an object." + Shape);
+                return false;
+            }
+
+            var read = new Dictionary<string, PhysicalOrEnergy>(StringComparer.Ordinal);
+
+            foreach (var (key, value) in kinds)
+            {
+                if (Kind(value) is not { } kind)
+                {
+                    problem = Problem("BAD_ATTACK_KINDS",
+                        $"{whose} \"attack_kinds\" gives {key} as something other than physical or energy." + Shape);
+                    return false;
+                }
+
+                read[key.Trim()] = kind;
+            }
+
+            combatant = combatant.WithAttackKinds(read);
+        }
+
+        return true;
+    }
+
     private static bool TryReadTheme(JsonNode node, string whose, out Theme theme, out JsonObject problem)
     {
         theme = new Theme([]);

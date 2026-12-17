@@ -960,6 +960,58 @@ public sealed class McpPlayServerTests
         });
 
     /// <summary>
+    /// <b><c>deflects</c> and <c>attack_kinds</c> cross the wire, and Deflection answers only the
+    /// kind it was bought for (p.26).</b> The Villain deflects physical attacks; the Hero's Blast
+    /// given as physical is answered with Deflection, and the same Blast given as energy is not,
+    /// with the ledger's reason. Either field dropped on the way in would make the two the same.
+    /// </summary>
+    [Fact]
+    public async Task DeflectsAndAttackKindsCrossTheWireAndDeflectionAnswersItsOwnKind() =>
+        await WithClient(async client =>
+        {
+            async Task<JsonNode> Blast(string kind)
+            {
+                var fight = TwoSides();
+                fight[0]!["character"]!["SelectedPowers"] = new JsonArray(Power("blast", 6));
+                fight[0]!["attack_kinds"] = new JsonObject { ["blast"] = kind };
+                fight[1]!["character"]!["SelectedPowers"] = new JsonArray(Power("deflection", 9));
+                fight[1]!["deflects"] = "physical";
+
+                var opened = await Call(client, "start_encounter", new Dictionary<string, object?>
+                {
+                    ["combatants"] = fight,
+                    ["seed"] = 75
+                });
+
+                Assert.True(opened["ok"]!.GetValue<bool>(), opened.ToJsonString());
+
+                return await Call(client, "take_turn", new Dictionary<string, object?>
+                {
+                    ["encounterId"] = opened["encounter_id"]!.GetValue<string>(),
+                    ["intent"] = new JsonObject
+                    {
+                        ["kind"] = "attack", ["actor"] = "hero", ["target"] = "villain",
+                        ["trait_id"] = "blast", ["type"] = "physical_power"
+                    }
+                });
+            }
+
+            Assert.Contains("defends with deflection 9d", RollLine(await Blast("physical")), StringComparison.Ordinal);
+
+            var energy = await Blast("energy");
+            Assert.DoesNotContain("defends with deflection", RollLine(energy), StringComparison.Ordinal);
+            Assert.True(Cites(energy, "deflection"));
+
+            static JsonObject Power(string id, int ranks) => new()
+            {
+                ["PowerId"] = id,
+                ["PurchasedRanks"] = ranks,
+                ["Pros"] = new JsonArray(),
+                ["Cons"] = new JsonArray()
+            };
+        });
+
+    /// <summary>
     /// <b>A combatant's <c>invisible</c> flag crosses the wire and costs whoever faces them.</b>
     ///
     /// <para>p.75 makes an invisible opponent equivalent to no visibility, so an attack on one in
@@ -2954,6 +3006,21 @@ public sealed class McpPlayServerTests
                     ["swap"] = new JsonObject { ["on_page"] = 2 }
                 };
 
+                return Open(client, sides);
+            }),
+
+            // p.26's one kind is the caller's word, so a word that is not a kind is refused.
+            ["BAD_DEFLECTS"] = new(client =>
+            {
+                var sides = TwoSides();
+                sides[0]!["deflects"] = "bullets";
+                return Open(client, sides);
+            }),
+
+            ["BAD_ATTACK_KINDS"] = new(client =>
+            {
+                var sides = TwoSides();
+                sides[1]!["attack_kinds"] = new JsonObject { ["might"] = "psychic" };
                 return Open(client, sides);
             }),
 

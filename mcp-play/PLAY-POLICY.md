@@ -137,6 +137,17 @@ each pool named (`resolve` is Adversity for an NPC), the only uses it is spent o
 helps. An Alternate Form's other form takes its own `theme` inside `alternate_form`. Anything
 misspelled is refused (`BAD_THEME`) rather than quietly dropped.
 
+**Deflection needs two words no sheet carries.** p.26's Deflection is an active defence against
+ranged attacks of one kind, physical or energy, chosen when it was bought, and never against an
+area attack. A sheet records only the Pro that buys both. So a combatant's `deflects` says which
+kind its Deflection answers: `physical`, `energy` or `both`. A combatant's `attack_kinds` says
+which of its attacks are which, by the Power or Trait id they are rolled with, or a held weapon's
+name: `{"blast": "energy", "ensnare": "energy"}`. An attack given no kind is one no Deflection
+answers, and the ledger says so whenever a character with Deflection is not answering with it.
+Both go inside `alternate_form` for the other form. A word that is not a kind is refused
+(`BAD_DEFLECTS`, `BAD_ATTACK_KINDS`). p.28's Evasion needs nothing: it answers wherever Agility
+would, and the greater of the two is rolled.
+
 ## Whose game is this: the table comes with the sheets
 
 **Hand this server the characters as their campaign exported them and the house rules come with

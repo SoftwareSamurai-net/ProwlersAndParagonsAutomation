@@ -478,6 +478,14 @@ public sealed class PlayRulesDataTests
 
     private sealed record PowerAlternateFormModel(string FormCreatedAs, int ResolvePools, string ResolveIs);
 
+    private sealed record PowerDefenceModel(
+        string UsedAs,
+        string? InsteadOf,
+        string? Against,
+        string? NotAgainst,
+        IReadOnlyList<string>? AttackTypes,
+        string? TypeChosen);
+
     private sealed record PowerEffectEntry(
         string Id,
         string Name,
@@ -491,7 +499,8 @@ public sealed class PlayRulesDataTests
         PowerLuckModel? Luck,
         PowerConditionModel? Condition,
         PowerAnimationModel? Animation,
-        PowerAlternateFormModel? AlternateForm);
+        PowerAlternateFormModel? AlternateForm,
+        PowerDefenceModel? Defence);
 
     // ── Chapter 7: environment.json ──────────────────────────────────────────
 
@@ -5634,6 +5643,7 @@ public sealed class PlayRulesDataTests
             ["effect"] = Keys(
                 // Chapter 2
                 "usable_on", "may_oppose", "what_it_does", "abilities", "acts_only", "resolve_is",
+                "used_as",
                 "outcome", "embellishment", "held_by", "size", "must_not_contradict_the_narration",
                 "must_not_render_it_meaningless", "trade", "requires_agreement_of_both",
                 "opponent_may_refuse", "silver_linings_and_complications_decided_by",
@@ -7463,6 +7473,13 @@ public sealed class PlayRulesDataTests
             ["animation.animation.lasts"] = Is(CanonicalPowerEffects.Animation.Lasts),
             ["animation.animation.rank_lost_per_extra_object_dice"] = Is(CanonicalPowerEffects.Animation.RankLostPerExtraObjectDice),
             ["animation.animation.structure_limit"] = Is(CanonicalPowerEffects.Animation.StructureLimit),
+            ["deflection.defence.used_as"] = Is(CanonicalPowerEffects.Deflection.UsedAs),
+            ["deflection.defence.against"] = Is(CanonicalPowerEffects.Deflection.Against),
+            ["deflection.defence.not_against"] = Is(CanonicalPowerEffects.Deflection.NotAgainst),
+            ["deflection.defence.attack_types"] = Is(CanonicalPowerEffects.Deflection.AttackTypes),
+            ["deflection.defence.type_chosen"] = Is(CanonicalPowerEffects.Deflection.TypeChosen),
+            ["evasion.defence.used_as"] = Is(CanonicalPowerEffects.Evasion.UsedAs),
+            ["evasion.defence.instead_of"] = Is(CanonicalPowerEffects.Evasion.InsteadOf),
             ["luck.luck.dice_equal_to"] = Is(CanonicalPowerEffects.Luck.DiceEqualTo),
             ["luck.luck.gained_at"] = Is(CanonicalPowerEffects.Luck.GainedAt),
             ["luck.luck.usable_on"] = Is(CanonicalPowerEffects.Luck.UsableOn),

@@ -1,9 +1,9 @@
 {
   "header": {
-    "what_this_is": "Six Chapter 2 Power descriptions read for what they do once a fight is under way, pp.21-42: what Alternate Form shares between a character's forms, what Animation brings into a fight, Luck's pool of dice and the two ways it is spent on a roll, and what Ensnare, Mind Control and Stun stop a target doing while their special effect lasts. Chapter 4's special_effects entry (p.76) names those three as the sources of a special effect and says how long one lasts; it never says what one does, and only the Power's own page does. A play rule that a fight needs and only Chapter 2 prints has to be here or nowhere, for the reason equipment.json is here.",
+    "what_this_is": "Eight Chapter 2 Power descriptions read for what they do once a fight is under way, pp.21-42: what Alternate Form shares between a character's forms, what Animation brings into a fight, what Deflection and Evasion let a character defend with, Luck's pool of dice and the two ways it is spent on a roll, and what Ensnare, Mind Control and Stun stop a target doing while their special effect lasts. Chapter 4's special_effects entry (p.76) names those three as the sources of a special effect and says how long one lasts; it never says what one does, and only the Power's own page does. A play rule that a fight needs and only Chapter 2 prints has to be here or nowhere, for the reason equipment.json is here.",
     "placement_note": "Every csproj copies data\\rules\\*.json non-recursively, so a file one level down reaches no host. Nothing in data/rules/play/ is served to a browser, published with the MCP server, or read by engine/. See docs/guide/play-rules.md.",
-    "not_logic": "Data only. play/ reads Alternate Form's entry to give a character's forms one pool of Resolve, reads Animation's entry to build the beings it brings to life, reads Luck's pool and its per-die rate to add or oppose dice on a challenge roll, and reads each condition's entry to refuse the actions it takes away and to cite the page; nothing here decides what a character costs, and engine/ never reads this file. resisted_by and also_resisted_by are transcribed and not applied: the engine answers a special-effect attack with the defence its Chapter 4 attack row names.",
-    "deliberately_omitted": "Only six Powers of the hundred and forty-one, and only the sentences that say what each does in play. What every Power costs, its range and its duration line are the character rules' and live in powers.json, which play/ may not read. Alternate Form's power-level cost and its Independent Forms Con are the character rules'. Animation's Structure limit and the Powers an animated being should reasonably have are transcribed and not applied: a simulated fight has no objects to measure and no GM to decide what a statue can do. The Pros and Cons are not here: Luck's Control (spending on someone else, any time) and Unbelievable (lucky breaks bought with Luck dice), Ensnare's Line and Immobilize, Mind Control's Hypnosis, Pheromones and implanted suggestions, and Stun's EMP all change what the Power does and nothing in play/ applies them. Stun's option to be resisted with Willpower instead of Toughness is not transcribed for the same reason. The other Powers that put conditions on a target (Blind, Drain and the rest) are not here because Chapter 4 does not name them as special effects.",
+    "not_logic": "Data only. play/ reads Alternate Form's entry to give a character's forms one pool of Resolve, reads Animation's entry to build the beings it brings to life, reads Deflection's and Evasion's entries to add them to the defences that answer an attack, reads Luck's pool and its per-die rate to add or oppose dice on a challenge roll, and reads each condition's entry to refuse the actions it takes away and to cite the page; nothing here decides what a character costs, and engine/ never reads this file. resisted_by and also_resisted_by are transcribed and not applied: the engine answers a special-effect attack with the defence its Chapter 4 attack row names.",
+    "deliberately_omitted": "Only eight Powers of the hundred and forty-one, and only the sentences that say what each does in play. What every Power costs, its range and its duration line are the character rules' and live in powers.json, which play/ may not read. Alternate Form's power-level cost and its Independent Forms Con are the character rules'. Animation's Structure limit and the Powers an animated being should reasonably have are transcribed and not applied: a simulated fight has no objects to measure and no GM to decide what a statue can do. Deflection's redirecting of an attack it stopped, Evasion's use for movement and stunts, and Deflection's Only X Con are not applied. The Pros and Cons are not here: Luck's Control (spending on someone else, any time) and Unbelievable (lucky breaks bought with Luck dice), Ensnare's Line and Immobilize, Mind Control's Hypnosis, Pheromones and implanted suggestions, and Stun's EMP all change what the Power does and nothing in play/ applies them. Stun's option to be resisted with Willpower instead of Toughness is not transcribed for the same reason. The other Powers that put conditions on a target (Blind, Drain and the rest) are not here because Chapter 4 does not name them as special effects.",
     "verified_fields_closed_list": [
       "trigger",
       "roll",
@@ -65,6 +65,30 @@
       "ambiguity": "The page gives an animated being three Abilities and no Health, Edge or Resolve. play/ derives Health and Edge from those three by the character rules (Perception and Intellect absent, so Edge is its Agility), gives it no Resolve, and lets it act from the page after it is made, since the order of action is set as a page begins. 'Act only in response to your mental commands' is read as: once its maker is defeated it takes no turns, and its side is down when everyone else on it is."
     },
     {
+      "id": "deflection",
+      "name": "Deflection",
+      "kind": "formula",
+      "printed_under": "DEFLECTION",
+      "defence": {
+        "used_as": "an active defense",
+        "instead_of": null,
+        "against": "ranged attacks",
+        "not_against": "area attacks",
+        "attack_types": [
+          "physical attacks",
+          "energy attacks"
+        ],
+        "type_chosen": "when you select this Power"
+      },
+      "description": "Turns aside ranged attacks of one kind, physical or energy, chosen when the Power is bought (both, at twice the price): its rank is an active defence against them. Never against an area attack.",
+      "verified_fields": [
+        "effect",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.26",
+      "ambiguity": "A character sheet records the both-types Pro and nothing else, so which one kind a character deflects is the fight's setup's to say, and which kind an attack is likewise: the page divides attacks into physical and energy and no Power's own entry says which it is. play/ lets Deflection answer only an attack the setup names as a kind it deflects, never an area attack, and only a ranged one: a Ranged Weapon, or a Physical Power whose Range is ranged. Redirecting an attack it stopped is not applied."
+    },
+    {
       "id": "luck",
       "name": "Luck",
       "kind": "formula",
@@ -111,6 +135,27 @@
       ],
       "source_ref": "Ultimate Edition, Ch.2 Characters, p.28",
       "ambiguity": "The page says what an ensnared target cannot do and not whether they can still dodge. p.75 takes active defences away from a character who is immobilized, and Ensnare's own Immobilize Con describes gluing a target to one spot as the lesser version of this Power, so play/ reads an ensnared target as immobilized: no active defence while it lasts."
+    },
+    {
+      "id": "evasion",
+      "name": "Evasion",
+      "kind": "formula",
+      "printed_under": "EVASION",
+      "defence": {
+        "used_as": "active defense rolls",
+        "instead_of": "Agility",
+        "against": null,
+        "not_against": null,
+        "attack_types": null,
+        "type_chosen": null
+      },
+      "description": "Quickness that never stops moving: its rank stands in for Agility wherever Agility is rolled to get out of the way.",
+      "verified_fields": [
+        "effect",
+        "description"
+      ],
+      "source_ref": "Ultimate Edition, Ch.2 Characters, p.28",
+      "ambiguity": "The page lets Evasion replace Agility, and the defence chosen is the greatest (p.75), so play/ offers Evasion wherever the attack's row offers Agility and the bigger answers. Its use for movement rolls and combat stunts is not applied."
     },
     {
       "id": "mind_control",

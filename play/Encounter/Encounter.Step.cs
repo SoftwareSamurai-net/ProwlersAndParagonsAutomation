@@ -1313,6 +1313,7 @@ public sealed partial class Encounter
 
         var actives = defenses.CommonActiveTraits
             .Select(Normalise)
+            .Concat(ActiveDefencePowers())
             .ToHashSet(StringComparer.Ordinal);
 
         var immobilised = NoActiveDefenceAgainst(state, target, attack.Actor, lines);
@@ -1534,6 +1535,11 @@ public sealed partial class Encounter
             candidates.Add((Normalise(WithoutHalf(offered)), !string.Equals(
                 offered, WithoutHalf(offered), StringComparison.Ordinal)));
         }
+
+        // p.26's Deflection and p.28's Evasion, which the row's "Power" and "Agility" make room for.
+        candidates.AddRange(DefencePowerCandidates(
+            state, target, attack, candidates,
+            row.DefenseTraits.Contains(PowerColumn, StringComparer.Ordinal), lines).ToList());
 
         lines.Add(new LedgerLine(
             state.Page, target.Id, table.Id, table.SourceRef,
