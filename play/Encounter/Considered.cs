@@ -38,9 +38,18 @@ namespace ProwlersAndParagonsAutomation.Play.Encounter;
 /// <para><b>Animation (Ch.2 p.22).</b> A character with the Power weighs bringing one to four
 /// beings to life — each of the three Abilities in turn at the full rank — against attacking. The
 /// beings are made on the engine and scored as what their best attacks would take off the other
-/// side over the next <see cref="MostDeniedPages"/> pages; they join from the next page, so an
-/// animation pays only where those pages are worth more than a blow now. Never twice while the
-/// first are standing, which the engine refuses anyway.</para>
+/// side over the next <see cref="MostDeniedPages"/> pages, capped at the whole of that side (two
+/// beings that would each put the same Hero down are not worth two Heroes), and weighed by the
+/// chance their maker still commands them when they first act: every enemy gets one try at a Stun
+/// or Mind Control on the maker first, free of any effect of the maker's that runs out inside those
+/// pages. They join from the next page, so an animation pays only where those pages are worth more
+/// than a blow now. Never twice while the first are standing, which the engine refuses anyway.</para>
+///
+/// <para><b>A threat is any attack.</b> What an enemy could do to a character — the price of going
+/// all-out, the turns an effect denies, what a lure is worth — counts their special effects as well
+/// as their damage, so a fighter whose one attack is a Stun is not read as harmless. Inside that
+/// count, the turns a nested effect would deny are weighed on damaging attacks alone, where the
+/// look-ahead stops.</para>
 ///
 /// <para><b>Under an effect.</b> Whatever the engine would refuse is not an option, so an ensnared
 /// character with a Mental Power still attacks with it, and one with nothing left tries to break
@@ -91,6 +100,12 @@ public class Considered : StylePolicy
 
     /// <summary>Most pages of denial an effect is credited with: beyond that the fight has moved on.</summary>
     private const int MostDeniedPages = 3;
+
+    /// <summary>
+    /// The most one target is worth in these units: all of what is left of it, and one more for
+    /// putting it down (<see cref="Stakes"/>).
+    /// </summary>
+    private const double WholeTarget = 2;
 
     private readonly Dictionary<(int Pool, bool Swing), double[]> _odds = [];
     private Encounter? _judge;
@@ -293,7 +308,78 @@ public class Considered : StylePolicy
         // they are given a turn now.
         var acting = after with { TurnOrder = [.. after.TurnOrder, .. made.Select(b => b.Id)] };
 
-        return made.Sum(b => BestThreatOnSide(acting, b, enemy.Side, physicalOnly: false)) * MostDeniedPages;
+        // What they can take off the other side is capped at the whole of it: two beings that
+        // would each put the same Hero down are not worth two Heroes.
+        var harm = made.Sum(b => BestThreatOnSide(acting, b, enemy.Side, physicalOnly: false)) * MostDeniedPages;
+        var whole = Enemies(state, actor).Count * WholeTarget;
+
+        return Math.Min(harm, whole) * StillCommanding(state, actor);
+    }
+
+    /// <summary>
+    /// The chance the maker still commands their beings when those first act (p.22: they act
+    /// only on the maker's mental commands, and the engine idles them while the maker is under
+    /// an effect that takes everything away). Every enemy gets one try before then, at its best
+    /// chance of landing such an effect on the maker at all, on the pools the engine would throw —
+    /// free of any effect of the maker's that runs out inside the pages the beings are scored
+    /// over (p.76: it ends at the end of the maker's turn), since it holds the enemy back for
+    /// only part of them.
+    /// </summary>
+    private double StillCommanding(EncounterState state, Combatant maker)
+    {
+        var judge = JudgeFor(state);
+        var chance = 1.0;
+
+        state = state with
+        {
+            Effects = [.. state.Effects.Where(e => !RunsOutWithin(e, maker.Id, MostDeniedPages))],
+        };
+
+        foreach (var enemy in Enemies(state, maker))
+        {
+            var best = 0.0;
+
+            foreach (var form in Forms(state, enemy, maker))
+            {
+                if (form.Effect is not { } effect
+                    || Encounter.ConditionReachOf(effect) != Encounter.ConditionReach.Everything)
+                {
+                    continue;
+                }
+
+                foreach (var allOut in new[] { false, true })
+                {
+                    if (judge.Preview(state, form with { AllOut = allOut }) is not { } preview) continue;
+                    best = Math.Max(best, Landing(preview.AttackPool, preview.DefencePool, state));
+                }
+            }
+
+            chance *= 1 - best;
+        }
+
+        return chance;
+    }
+
+    /// <summary>Whether this effect of <paramref name="sourceId"/>'s runs out within so many of their turns (p.76).</summary>
+    private static bool RunsOutWithin(SpecialEffect effect, string sourceId, int pages) =>
+        string.Equals(effect.Source, sourceId, StringComparison.Ordinal)
+        && effect.KeptScenes == 0
+        && effect.RemainingPages <= pages;
+
+    /// <summary>The chance an attack on these pools scores at least one net success.</summary>
+    private double Landing(int attackPool, int defencePool, EncounterState state)
+    {
+        var attackOdds = Odds(attackPool, state.Table.CheckingYourSwing);
+        var defenceOdds = Odds(defencePool, state.Table.CheckingYourSwing);
+        var landing = 0.0;
+
+        for (var a = 1; a < attackOdds.Length; a++)
+        {
+            for (var d = 0; d < Math.Min(a, defenceOdds.Length); d++)
+                landing += attackOdds[a] * defenceOdds[d];
+        }
+
+        return landing;
     }
 
     /// <summary>p.76's sources of a special effect, by Power id, with the name each is printed under.</summary>
@@ -368,10 +454,15 @@ public class Considered : StylePolicy
     }
 
     /// <summary>
-    /// The most an enemy's best damaging attack is expected to be worth against this character,
-    /// in shares of the character's Health (and one for a defeat).
+    /// The most an enemy's best attack is expected to be worth against this character, in shares
+    /// of the character's Health (and one for a defeat) — a special effect counted as what it
+    /// would deny and how near it would come to putting the character down, so a fighter whose
+    /// one attack is a Stun is not read as harmless. The turns an effect inside that would deny
+    /// are weighed on damaging attacks alone (<paramref name="withEffects"/> false), which is
+    /// where the look-ahead stops.
     /// </summary>
-    private double BestThreat(EncounterState state, Combatant enemy, Combatant victim, bool physicalOnly = false)
+    private double BestThreat(
+        EncounterState state, Combatant enemy, Combatant victim, bool physicalOnly = false, bool withEffects = true)
     {
         var judge = JudgeFor(state);
         var best = 0.0;
@@ -380,11 +471,11 @@ public class Considered : StylePolicy
 
         foreach (var form in Forms(state, attacker, victim))
         {
-            if (form.Effect is not null) continue;
+            if (form.Effect is not null && !withEffects) continue;
             if (physicalOnly && form.Type == AttackType.MentalPower) continue;
             if (judge.Preview(state, form) is not { } preview) continue;
 
-            var stakes = StakesOf(state, attacker, state[victim.Id], effect: null, area: false);
+            var stakes = StakesOf(state, attacker, state[victim.Id], form.Effect, area: false, deep: false);
             best = Math.Max(best, Expected(preview.AttackPool, preview.DefencePool, state, stakes));
         }
 
@@ -410,7 +501,8 @@ public class Considered : StylePolicy
     /// What a net number of successes is worth against this target: damage, Minions or a special
     /// effect, each scored as the class's remarks say.
     /// </summary>
-    private Stakes StakesOf(EncounterState state, Combatant actor, Combatant target, string? effect, bool area)
+    private Stakes StakesOf(
+        EncounterState state, Combatant actor, Combatant target, string? effect, bool area, bool deep = true)
     {
         var damage = Play.GetCombat("damage").Damage!;
 
@@ -433,8 +525,8 @@ public class Considered : StylePolicy
         var denial = reach switch
         {
             null => 0.0,
-            Encounter.ConditionReach.Everything => BestThreatOnSide(state, target, actor.Side, physicalOnly: false),
-            _ => BestThreatOnSide(state, target, actor.Side, physicalOnly: true)
+            Encounter.ConditionReach.Everything => BestThreatOnSide(state, target, actor.Side, physicalOnly: false, deep),
+            _ => BestThreatOnSide(state, target, actor.Side, physicalOnly: true, deep)
         };
 
         var special = Play.GetCombat("special_effects");
@@ -446,10 +538,11 @@ public class Considered : StylePolicy
     }
 
     /// <summary>What one page of this enemy's turns is worth to the side it would attack.</summary>
-    private double BestThreatOnSide(EncounterState state, Combatant enemy, string side, bool physicalOnly) =>
+    private double BestThreatOnSide(
+        EncounterState state, Combatant enemy, string side, bool physicalOnly, bool withEffects = true) =>
         state.Combatants.Values
             .Where(c => string.Equals(c.Side, side, StringComparison.Ordinal) && !c.Defeated(0))
-            .Select(c => BestThreat(state, enemy, c, physicalOnly))
+            .Select(c => BestThreat(state, enemy, c, physicalOnly, withEffects))
             .DefaultIfEmpty(0)
             .Max();
 
@@ -801,7 +894,7 @@ public class Considered : StylePolicy
             if (net <= 0) return 0;
 
             var pages = half(net);
-            if (existing + pages >= health) return 2;
+            if (existing + pages >= health) return WholeTarget;
 
             return 0.5 * pages / health + denialPerPage * Math.Min(pages, mostPages);
         });
