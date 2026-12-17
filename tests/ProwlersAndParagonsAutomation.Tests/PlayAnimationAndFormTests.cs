@@ -258,6 +258,70 @@ public sealed class PlayAnimationAndFormTests
     }
 
     /// <summary>
+    /// Four beings at Might 9, each scored over three pages against one Hero, would add up to many
+    /// times what that Hero is worth; what the animation is credited with is capped at the whole
+    /// of the other side — all of the Hero and one more for putting them down. Watched red by
+    /// leaving the cap out.
+    /// </summary>
+    [Fact]
+    public void AnAnimationIsWorthNoMoreThanTheWholeOfTheOtherSide()
+    {
+        var encounter = new Encounter(_play, new ScriptedDice());
+        var state = encounter.Begin([Maker(), Hero(resolve: 0)]);
+
+        var worth = new Probe(_play).Worth(state, state["villain"], new Animate("villain", 4, "might"));
+
+        Assert.InRange(worth, 1.0, 2.0);
+    }
+
+    /// <summary>
+    /// p.22's beings act only on their maker's commands, and a stunned maker gives none. Against a
+    /// Hero who can Stun the maker the same beings are worth less than against an otherwise
+    /// identical Hero who cannot — by the chance the Stun lands before they act. Watched red by
+    /// crediting the beings in full whatever the other side can do to their maker.
+    /// </summary>
+    [Fact]
+    public void BeingsAreWorthLessWhereTheMakerCanBeStunnedFirst()
+    {
+        var encounter = new Encounter(_play, new ScriptedDice());
+        var probe = new Probe(_play);
+        var animate = new Animate("villain", 4, "might");
+
+        var plain = encounter.Begin([Maker(), Hero(resolve: 0)]);
+        var stunned = encounter.Begin([Maker(), StunningHero()]);
+
+        var free = probe.Worth(plain, plain["villain"], animate);
+        var exposed = probe.Worth(stunned, stunned["villain"], animate);
+
+        Assert.True(exposed < free * 0.75, $"{exposed} against {free}");
+    }
+
+    /// <summary>
+    /// The maker's own Ensnare on the Hero with one page left runs out at the end of the maker's
+    /// turn (p.76), before the Hero acts — so it does not keep the Stun off the maker, and the
+    /// beings are priced as though it were not there. With five pages left it does, and they are
+    /// priced in full. Watched red by reading the Hero's chance off the Ensnare as it stands.
+    /// </summary>
+    [Fact]
+    public void AnEnsnareAboutToRunOutDoesNotShieldTheMaker()
+    {
+        var encounter = new Encounter(_play, new ScriptedDice());
+        var probe = new Probe(_play);
+        var animate = new Animate("villain", 4, "might");
+
+        var plain = encounter.Begin([Maker(), Hero(resolve: 0)]);
+        var stunned = encounter.Begin([Maker(), StunningHero()]);
+        var free = probe.Worth(plain, plain["villain"], animate);
+        var open = probe.Worth(stunned, stunned["villain"], animate);
+
+        var ending = stunned with { Effects = [new SpecialEffect("hero", "villain", "Ensnare", RemainingPages: 1)] };
+        var holding = stunned with { Effects = [new SpecialEffect("hero", "villain", "Ensnare", RemainingPages: 5)] };
+
+        Assert.Equal(open, probe.Worth(ending, ending["villain"], animate), 6);
+        Assert.Equal(free, probe.Worth(holding, holding["villain"], animate), 6);
+    }
+
+    /// <summary>
     /// A Hero's animated being one success short of putting the last Health off the Villain: a die
     /// would be worth it, and the GM's Adversity is there — but the GM's pool does not pay for the
     /// party's statues, so nothing is bought. Watched red by charging it to the GM.
@@ -302,6 +366,24 @@ public sealed class PlayAnimationAndFormTests
     private static Combatant Form(int resolve) =>
         Combatant.Hero("hero", "the Other", edge: 15, health: 8, resolve,
             Ranks(("might", 6), ("toughness", 2), ("agility", 5)), ["agility", "toughness"]);
+
+    /// <summary>A Villain with Animation 12 and nothing else worth throwing.</summary>
+    private static Combatant Maker() =>
+        Combatant.Villain("villain", "the Maker", edge: 12, health: 10,
+            Ranks(("animation", 12), ("might", 2), ("toughness", 3)), ["toughness"]);
+
+    /// <summary><see cref="Hero"/>, with a Stun of 8 as well.</summary>
+    private static Combatant StunningHero() =>
+        Combatant.Hero("hero", "the Hero", edge: 11, health: 10, resolve: 0,
+            Ranks(("might", 4), ("toughness", 4), ("stun", 8)), ["toughness"],
+            attackPowers: new HashSet<string>(StringComparer.Ordinal) { "stun" });
+
+    /// <summary>Reads what <see cref="Considered"/> credits an animation with.</summary>
+    private sealed class Probe(PlayRulesRepository play) : Considered(play)
+    {
+        public double Worth(EncounterState state, Combatant actor, Animate animate) =>
+            AnimationScore(state, actor, animate);
+    }
 
     private static Combatant Stunner() =>
         Combatant.Villain("villain", "the Villain", edge: 9, health: 10,

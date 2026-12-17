@@ -1,8 +1,9 @@
 namespace ProwlersAndParagonsAutomation.Tests;
 
 /// <summary>
-/// The six Chapter 2 Power descriptions <c>data/rules/play/power_effects.json</c> is checked
-/// against — Alternate Form (p.21), Animation (p.22), Luck (p.33), Ensnare (p.28), Mind Control (p.35) and Stun (p.42) —
+/// The eight Chapter 2 Power descriptions <c>data/rules/play/power_effects.json</c> is checked
+/// against — Alternate Form (p.21), Animation (p.22), Deflection (p.26), Evasion (p.28), Luck (p.33),
+/// Ensnare (p.28), Mind Control (p.35) and Stun (p.42) —
 /// transcribed from the rulebook.
 ///
 /// <para><b>Same standing as <see cref="CanonicalCombatRules"/>: this file is the rulebook.</b> Do
@@ -15,7 +16,7 @@ namespace ProwlersAndParagonsAutomation.Tests;
 /// </summary>
 public static class CanonicalPowerEffects
 {
-    /// <summary>Chapter 2's printed range. Six Powers of it are transcribed; the header says so.</summary>
+    /// <summary>Chapter 2's printed range. Eight Powers of it are transcribed; the header says so.</summary>
     public const int FirstPage = 13;
 
     /// <inheritdoc cref="FirstPage"/>
@@ -64,6 +65,30 @@ public static class CanonicalPowerEffects
         public const int RankLostPerExtraObjectDice = 1;
 
         public const string StructureLimit = "your Power rank";
+    }
+
+    /// <summary>
+    /// p.26: "You can deflect and redirect ranged attacks (but not area attacks). Decide whether you
+    /// can deflect physical attacks or energy attacks when you select this Power. You can use your
+    /// Deflection rank as an active defense against that type of attack."
+    /// </summary>
+    public static class Deflection
+    {
+        public const string UsedAs = "an active defense";
+        public const string Against = "ranged attacks";
+        public const string NotAgainst = "area attacks";
+        public static readonly string[] AttackTypes = ["physical attacks", "energy attacks"];
+        public const string TypeChosen = "when you select this Power";
+    }
+
+    /// <summary>
+    /// p.28: "You can use Evasion instead of Agility when making active defense rolls and movement
+    /// rolls".
+    /// </summary>
+    public static class Evasion
+    {
+        public const string UsedAs = "active defense rolls";
+        public const string InsteadOf = "Agility";
     }
 
     /// <summary>

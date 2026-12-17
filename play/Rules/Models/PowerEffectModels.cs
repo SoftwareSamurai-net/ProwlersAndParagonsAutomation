@@ -72,6 +72,23 @@ public sealed record PowerEffectAnimationModel(
 /// <param name="ResolveIs">How big it is: the lowest any form would have.</param>
 public sealed record PowerEffectAlternateFormModel(string FormCreatedAs, int ResolvePools, string ResolveIs);
 
+/// <summary>
+/// A Power that is itself a defence: p.26's Deflection and p.28's Evasion.
+/// </summary>
+/// <param name="UsedAs">What the rank is rolled as: an active defence.</param>
+/// <param name="InsteadOf">The Ability it stands in for, where it stands in for one (Evasion: Agility).</param>
+/// <param name="Against">The attacks it answers, where the page limits them: ranged attacks.</param>
+/// <param name="NotAgainst">The attacks it never answers: area attacks.</param>
+/// <param name="AttackTypes">The kinds of attack the page divides them into: physical and energy.</param>
+/// <param name="TypeChosen">When the kind it answers is fixed: when the Power is bought.</param>
+public sealed record PowerEffectDefenceModel(
+    string UsedAs,
+    string? InsteadOf,
+    string? Against,
+    string? NotAgainst,
+    IReadOnlyList<string>? AttackTypes,
+    string? TypeChosen);
+
 /// <summary>One entry of <c>power_effects.json</c> — Chapter 2, pp.21–42.</summary>
 public sealed record PowerEffectEntry(
     string Id,
@@ -86,4 +103,5 @@ public sealed record PowerEffectEntry(
     PowerEffectLuckModel? Luck,
     PowerEffectConditionModel? Condition,
     PowerEffectAnimationModel? Animation,
-    PowerEffectAlternateFormModel? AlternateForm);
+    PowerEffectAlternateFormModel? AlternateForm,
+    PowerEffectDefenceModel? Defence);

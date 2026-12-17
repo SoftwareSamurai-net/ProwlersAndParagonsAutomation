@@ -884,6 +884,31 @@ public sealed class PlayStyleTests
     private static readonly string[] WhyNarrativeIsNotSeeded = ["befitting", "Flaw bite", "take_turn"];
 
     /// <summary>
+    /// Every style a caller may name has a row in <c>PLAY-POLICY.md</c>'s styles table and in the
+    /// guide's — a style with no row is a column of figures nobody can read the guess behind.
+    /// Watched red by adding the themed styles to the enum before their rows.
+    /// </summary>
+    [Fact]
+    public void EveryStyleHasARowInThePolicyAndTheGuide()
+    {
+        var policy = SectionOf(
+            ProwlersAndParagonsAutomation.McpPlay.PlayPolicy.Text,
+            "## Styles: how a fight is played", "\n## ");
+
+        var guide = SectionOf(
+            File.ReadAllText(Path.Combine(RulesFixture.RepoRoot, "docs", "guide", "play-engine.md")),
+            "### The seven styles, and the narrative one that is not one", "\n### ");
+
+        Assert.Equal(7, StylePolicy.StyleIds.Count);
+
+        foreach (var id in StylePolicy.StyleIds)
+        {
+            Assert.Contains($"| `{id}` |", policy, StringComparison.Ordinal);
+            Assert.Contains($"| `{id}` |", guide, StringComparison.Ordinal);
+        }
+    }
+
+    /// <summary>
     /// <b>The reason <c>narrative</c> is refused says the same thing in all three places it is
     /// written down.</b>
     ///
@@ -914,7 +939,7 @@ public sealed class PlayStyleTests
 
         var guide = SectionOf(
             File.ReadAllText(Path.Combine(RulesFixture.RepoRoot, "docs", "guide", "play-engine.md")),
-            "### The five styles, and the narrative one that is not one", "\n### ");
+            "### The seven styles, and the narrative one that is not one", "\n### ");
 
         Assert.NotEmpty(WhyNarrativeIsNotSeeded);
 

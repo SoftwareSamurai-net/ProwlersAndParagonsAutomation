@@ -193,6 +193,29 @@ public sealed class PlayConsideredTests
         Assert.False(Assert.IsType<Attack>(considered.Choose(danger, danger["hero"])).AllOut);
     }
 
+    /// <summary>
+    /// An enemy whose one attack is a Stun of 10 is not harmless: halved, the Hero's Toughness of
+    /// 6 lets far more of it through, and that is priced against going all-out just as a fist
+    /// would be. Watched red by counting only damaging attacks as a threat, which read this enemy
+    /// as one who cannot hit back.
+    /// </summary>
+    [Fact]
+    public void AStunIsAThreatWhenGoingAllOutIsPriced()
+    {
+        var encounter = new Encounter(_play, new SeededDice(1));
+        var considered = new Considered(_play);
+
+        var hero = Combatant.Hero("hero", "the Hero", edge: 11, health: 4, resolve: 0,
+            Ranks(("might", 4), ("toughness", 6)), ["toughness"]);
+
+        var stunner = Combatant.Villain("villain", "the Villain", edge: 9, health: 10,
+            Ranks(("stun", 10), ("toughness", 4)), ["toughness"],
+            attackPowers: new HashSet<string>(StringComparer.Ordinal) { "stun" });
+
+        var state = encounter.Begin([hero, stunner]);
+        Assert.False(Assert.IsType<Attack>(considered.Choose(state, state["hero"])).AllOut);
+    }
+
     // ── Spending ─────────────────────────────────────────────────────────────
 
     /// <summary>

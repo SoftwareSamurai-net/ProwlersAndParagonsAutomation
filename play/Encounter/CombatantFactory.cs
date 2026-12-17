@@ -124,10 +124,30 @@ public static class CombatantFactory
             _ => throw new ArgumentOutOfRangeException(nameof(kind), kind, "Unknown kind of combatant.")
         };
 
-        return combatant
+        combatant = combatant
             .WithLuck(LuckDiceOn(sheet, traits))
             .WithPowerKinds(MentalPowersOn(sheet, rules), AreaPowersOn(sheet));
+
+        return DeflectsBothOn(sheet)
+            ? combatant.WithDeflects(new HashSet<PhysicalOrEnergy> { PhysicalOrEnergy.Physical, PhysicalOrEnergy.Energy })
+            : combatant;
     }
+
+    /// <summary>The Power id p.26's Deflection is bought under, and its Pro for both kinds.</summary>
+    private const string DeflectionPowerId = "deflection";
+
+    /// <inheritdoc cref="DeflectionPowerId"/>
+    private const string BothTypesProId = "both_types";
+
+    /// <summary>
+    /// Whether the sheet bought Deflection for both physical and energy attacks (p.26: "double the
+    /// cost of this Power"). The one kind a character chose otherwise is not on a sheet, so the
+    /// fight's setup gives it (<see cref="Combatant.Deflects"/>).
+    /// </summary>
+    private static bool DeflectsBothOn(CharacterSheet sheet) =>
+        sheet.SelectedPowers.Any(p =>
+            string.Equals(p.PowerId, DeflectionPowerId, StringComparison.Ordinal)
+            && p.Pros.Any(pro => string.Equals(pro.Id, BothTypesProId, StringComparison.Ordinal)));
 
     /// <summary>The Power id p.33's Luck is bought under.</summary>
     private const string LuckPowerId = "luck";

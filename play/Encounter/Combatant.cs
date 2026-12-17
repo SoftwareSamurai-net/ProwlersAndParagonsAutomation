@@ -1,6 +1,18 @@
 namespace ProwlersAndParagonsAutomation.Play.Encounter;
 
 /// <summary>
+/// The two kinds of attack p.26 divides ranged attacks into, for Deflection: physical and energy.
+/// </summary>
+public enum PhysicalOrEnergy
+{
+    /// <summary>A thing thrown, fired or swung.</summary>
+    Physical,
+
+    /// <summary>Light, heat, force, or anything else that is not a thing.</summary>
+    Energy
+}
+
+/// <summary>
 /// What kind of character a combatant is, which is what Ch.4 p.73's tie-break ladder sorts on and
 /// what decides whether Health is halved, absent, or as written.
 ///
@@ -188,6 +200,9 @@ public sealed class Combatant
         AreaPowers = from.AreaPowers;
         Summoner = from.Summoner;
         PendingSwap = from.PendingSwap;
+        Theme = from.Theme;
+        Deflects = from.Deflects;
+        AttackKinds = from.AttackKinds;
     }
 
     /// <summary>The side the book's own fights are written from: the player characters'.</summary>
@@ -531,6 +546,55 @@ public sealed class Combatant
     /// everybody without one, and for a combatant who has already changed.
     /// </summary>
     public FormSwap? PendingSwap { get; private init; }
+
+    /// <summary>
+    /// How the GM says this character fights, for the thematic and hybrid styles: an ordered list
+    /// of moves and the pools they spend on. Null for everybody nobody wrote one for.
+    ///
+    /// <para><b>It is the caller's word, for the reason <see cref="Invisible"/> is.</b> Nothing here
+    /// decides what befits a character; the fight's setup says it, and a policy follows it. An
+    /// Alternate Form's other form carries its own.</para>
+    /// </summary>
+    public Theme? Theme { get; private init; }
+
+    /// <summary>
+    /// The kinds of attack this combatant's Deflection answers (p.26: physical or energy, chosen
+    /// when the Power is bought, or both for twice the price). Empty where it answers none, which is
+    /// every combatant without the Power and one whose kind nobody gave.
+    ///
+    /// <para><b>The sheet answers only "both"</b>, through the Power's Pro; the one kind a
+    /// character chose is the fight's setup's to say, as <see cref="Invisible"/> is.</para>
+    /// </summary>
+    public IReadOnlySet<PhysicalOrEnergy> Deflects { get; private init; } = new HashSet<PhysicalOrEnergy>();
+
+    /// <summary>
+    /// Which of this combatant's attacks are physical and which energy (p.26 divides them so), by
+    /// the Power or Trait id they are rolled with, or a held weapon's name. An attack not here is
+    /// of no kind the setup gave, and no Deflection answers it.
+    /// </summary>
+    public IReadOnlyDictionary<string, PhysicalOrEnergy> AttackKinds { get; private init; } =
+        new Dictionary<string, PhysicalOrEnergy>(StringComparer.Ordinal);
+
+    /// <summary>This combatant, deflecting <paramref name="kinds"/>.</summary>
+    public Combatant WithDeflects(IReadOnlySet<PhysicalOrEnergy> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        return new Combatant(this) { Deflects = kinds };
+    }
+
+    /// <summary>This combatant, its attacks of the kinds <paramref name="kinds"/> gives.</summary>
+    public Combatant WithAttackKinds(IReadOnlyDictionary<string, PhysicalOrEnergy> kinds)
+    {
+        ArgumentNullException.ThrowIfNull(kinds);
+        return new Combatant(this) { AttackKinds = kinds };
+    }
+
+    /// <summary>This combatant, playing to <paramref name="theme"/>.</summary>
+    public Combatant WithTheme(Theme theme)
+    {
+        ArgumentNullException.ThrowIfNull(theme);
+        return new Combatant(this) { Theme = theme };
+    }
 
     /// <summary>This combatant, set to change into another form when <paramref name="swap"/> says.</summary>
     public Combatant WithFormSwap(FormSwap swap)
